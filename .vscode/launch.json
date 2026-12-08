@@ -5,9 +5,9 @@
       "name": "Run IRP menu",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/Project_Irp/main.py",
-      "cwd": "${workspaceFolder}/Project_Irp",
-      "python": "${workspaceFolder}/Project_Irp/.venv/Scripts/python.exe",
+      "program": "${workspaceFolder}/Research_Project/main.py",
+      "cwd": "${workspaceFolder}/Research_Project",
+      "python": "${workspaceFolder}/Research_Project/.venv/Scripts/python.exe",
       "console": "integratedTerminal",
       "justMyCode": true
     }
