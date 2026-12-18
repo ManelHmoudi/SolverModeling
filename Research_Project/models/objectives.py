@@ -4,7 +4,7 @@ Many-Objective Inventory Routing Problem (IRP)
 Objective functions -- docs/model_formulation.md §5
 -------------------
 f1 -- Logistics cost (€)  dispatch + distance (incl. empty return) + load
-                          + depot holding + time windows + ordering
+                          + depot and client holding + time windows + ordering
 f2 -- CO2 emissions (kg)  linearised CMEM (Bektas & Laporte 2011)
 f3 -- Longest route per period, summed over the periods (h)
 f4 -- Peak net working capital (€), cyclic (steady-state) accounting
@@ -26,8 +26,17 @@ def delivered(mdl, vars_, l, t, T):
     return mdl.sum(vars_["q_prime"][l, t, td] for td in T if td >= t)
 
 
+def client_stock(mdl, vars_, sets_, params_, l, p, t):
+    """S_l,p,t: class-p stock at client l at the end of t = units delivered up
+    to t for demands due after t (initial client stock 0; never negative,
+    since no demand is late)."""
+    T, cold = sets_["T"], params_["requires_cold"]
+    return mdl.sum(vars_["q_prime"][l, tp, td] for tp in T if tp <= t
+                   for td in T if td > t and cold[l, td] == (p == "frigo"))
+
+
 def build_f1_logistics_cost(mdl, vars_, sets_, params_):
-    """f1 = transport + depot holding + time windows + ordering (€).
+    """f1 = transport + depot holding + client holding + time windows + ordering (€).
 
     Transport has three terms with explicit units (editor remark E2):
         F_veh  [€/route]  ·  dispatched routes
@@ -45,10 +54,12 @@ def build_f1_logistics_cost(mdl, vars_, sets_, params_):
     )
     depot_holding = mdl.sum(params_["h_frigo"] * vars_["I_O_frigo"][t]
                             + params_["h_nonfrigo"] * vars_["I_O_nonfrigo"][t] for t in T)
+    client_holding = mdl.sum(params_["h_client"][p] * client_stock(mdl, vars_, sets_, params_, l, p, t)
+                             for l in clients for p in PRODUCT_CLASSES for t in T)
     time_windows = mdl.sum(params_["c_early"] * vars_["w1"][l, t, k] + params_["c_late"] * vars_["w2"][l, t, k]
                            for l in clients for t in T for k in M)
     ordering = params_["F_order"] * mdl.sum(vars_["z"][p, t] for p in PRODUCT_CLASSES for t in T)
-    return transport + depot_holding + time_windows + ordering
+    return transport + depot_holding + client_holding + time_windows + ordering
 
 
 def build_f2_co2_emissions(mdl, vars_, sets_, params_):

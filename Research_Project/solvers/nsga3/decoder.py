@@ -105,7 +105,9 @@ def build_routes(quantities, sets_, params_, priorities=None, order_genes=None):
                 if t == T_last:
                     qty = remaining
                 else:
-                    qty = max(needed, min(max(0, int(round(quantities[l, t]))), remaining))
+                    # end-of-period client stock (dlv + qty - cum_dem) <= capacity (C20)
+                    room = int(params_["U_client"][l, p]) - (dlv[l, p] - cum_dem[l, t, p])
+                    qty = max(needed, min(max(0, int(round(quantities[l, t]))), remaining, room))
                 if qty > 0 and (needed > 0 or qty >= MIN_OPTIONAL_DELIVERY):
                     desired[p][l] = qty
                     floor[p][l] = needed if t != T_last else qty

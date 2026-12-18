@@ -232,34 +232,28 @@ def test_cplex_model_has_no_v1_c14_and_per_vehicle_times():
 
 # ── 4. regression tests for the issues found by the audit ────────────────────
 
-REPAIR_FLAGS = ["use_two_opt", "use_or_opt", "use_single_relocation",
-                "use_inter_route_relocate", "use_route_swap", "use_delivery_shift"]
-
-
 def _dominates_weakly(new, old):
     return all(n <= o + 1e-6 for n, o in zip(new, old))
 
 
-@pytest.mark.parametrize("flag", REPAIR_FLAGS)
-def test_every_repair_move_is_consistent_and_never_worsens(flag):
-    """Each repair move alone: the result matches the independent checker,
-    stays feasible when the decoded solution was, and weakly dominates it."""
-    kwargs = {f: False for f in REPAIR_FLAGS}
-    kwargs[flag] = True
+def test_repair_is_consistent_and_never_worsens():
+    """The repair (delivery shift): the result matches the independent
+    checker, stays feasible when the decoded solution was, and weakly
+    dominates it."""
     for name in ["instance_15_clients.json", "instance_100_clients.json"]:
         inst = None
         for path, sets_, params_, x in _random_solutions(name, n=8, seed=7):
             inst = inst or Instance(path)
             rr = decode_full(x, sets_, params_)
             F0, G0 = evaluate_route_result(rr, sets_, params_)
-            rep = _repair_route_result(rr, sets_, params_, **kwargs)
+            rep = _repair_route_result(rr, sets_, params_)
             F1, G1 = evaluate_route_result(rep, sets_, params_)
             violations, ref = check(inst, *from_route_result(rep))
-            _assert_same_objectives(F1, ref, f"{name} {flag}")
+            _assert_same_objectives(F1, ref, name)
             assert (max(G1) <= 1e-9) == (not violations), violations[:3]
             if max(G0) <= 1e-9:
-                assert max(G1) <= 1e-9, f"{flag} made a feasible solution infeasible"
-                assert _dominates_weakly(F1, F0), f"{flag} worsened an objective: {F0} -> {F1}"
+                assert max(G1) <= 1e-9, "the repair made a feasible solution infeasible"
+                assert _dominates_weakly(F1, F0), f"the repair worsened an objective: {F0} -> {F1}"
 
 
 def test_delivery_shift_with_two_trucks_per_client():
@@ -281,39 +275,6 @@ def test_delivery_shift_with_two_trucks_per_client():
                     served[int(l), t] = served.get((int(l), t), 0) + q
         for (l, t), q in rep["actual_qty"].items():
             assert served.get((l, t), 0) == q, "actual_qty out of sync with routes"
-
-
-def test_inter_route_moves_keep_classes_and_single_visits():
-    """Audit finding: relocate/swap used the class of the demand instead of the
-    truck, and could visit a client twice. Also C17 after relocation."""
-    from models.constraints import identical_vehicle_groups
-    path = os.path.join(DATA, "instance_100_clients.json")
-    sets_, params_ = load_instance(path)
-    params_["Q"] = {k: max(1, int(q * 0.35)) for k, q in params_["Q"].items()}   # forces 2-class visits
-    pb = IRPProblem(sets_, params_)
-    rng = np.random.default_rng(6)
-    groups = identical_vehicle_groups(sets_, params_)
-    for _ in range(10):
-        x = pb.xl + rng.random(pb.n_var) * (pb.xu - pb.xl)
-        rr = decode_full(x, sets_, params_)
-        before = {(l, t, k in params_["frigo_trucks"]): q for t, r in rr["routes_data"].items()
-                  for k, i in r.items() for l, q in i["qty"].items()}
-        for flag in ["use_inter_route_relocate", "use_route_swap"]:
-            kwargs = {f: False for f in REPAIR_FLAGS}
-            kwargs[flag] = True
-            rep = _repair_route_result(rr, sets_, params_, **kwargs)
-            after = {}
-            for t, r in rep["routes_data"].items():
-                for k, info in r.items():
-                    inner = info["path"][1:-1]
-                    assert len(set(inner)) == len(inner), "client visited twice"
-                    for l, q in info["qty"].items():
-                        key = (l, t, k in params_["frigo_trucks"])
-                        after[key] = after.get(key, 0) + q
-                for g in groups:
-                    used = [k in r and len(r[k]["path"]) > 2 for k in g]
-                    assert used == sorted(used, reverse=True), "C17 broken after repair"
-            assert after == before, f"{flag} moved goods to another truck class"
 
 
 def test_cycle_is_closed_and_depot_stock_within_bounds():
@@ -440,6 +401,32 @@ def test_cplex_optimum_passes_independent_checker(name, objective):
         assert exact[key] == pytest.approx(ref[key], rel=1e-6, abs=1e-2), f"{key}: {exact[key]} != {ref[key]}"
 
 
+@pytest.mark.skipif(not _cplex_available(), reason="CPLEX / docplex not installed")
+@pytest.mark.parametrize("name", ["instance_3_clients.json", "instance_5_clients.json"])
+def test_valid_inequality_keeps_every_optimum(name):
+    """VI1 only strengthens the relaxation: with or without it, CPLEX proves the
+    same optimum for every objective."""
+    from docplex.mp.model import Model
+    from models.variables import build_variables
+    from models.objectives import build_all_objectives, exact_objective_values
+    from models.constraints import add_all_constraints
+
+    sets_, params_ = load_instance(os.path.join(DATA, name))
+    for objective in ("f1", "f2", "f3", "f4"):
+        values = []
+        for with_vi in (False, True):
+            mdl = Model(name="vi_check")
+            v = build_variables(mdl, sets_, params_)
+            obj = build_all_objectives(mdl, v, sets_, params_)
+            add_all_constraints(mdl, v, sets_, params_, valid_inequalities=with_vi)
+            mdl.minimize(obj[objective])
+            assert mdl.solve(), f"{name} {objective}: no solution"
+            assert mdl.solve_details.status.startswith("integer optimal")
+            values.append(exact_objective_values(v, obj, sets_, params_)[objective])
+            mdl.end()
+        assert values[0] == pytest.approx(values[1], rel=1e-4, abs=1e-3), (objective, values)
+
+
 def test_symmetry_breaking_only_groups_identical_vehicles():
     from models.constraints import identical_vehicle_groups
     sets_, params_ = load_instance(os.path.join(DATA, "instance_110_clients.json"))
@@ -480,3 +467,81 @@ def test_objectives_are_not_redundant():
     assert abs(corr[1, 2]) < 0.8, f"f2/f3 correlation {corr[1, 2]:.2f}"
     off_diag = corr[~np.eye(4, dtype=bool)]
     assert np.max(np.abs(off_diag)) < 0.9, np.round(corr, 2)
+
+
+# ── client inventory (C20) ────────────────────────────────────────────────────
+
+def test_client_stock_within_capacity_and_paid_in_f1():
+    """The decoder never exceeds a client's capacity (C20); every unit held at
+    a client at the end of a period costs h^C in f1, identically in the
+    evaluator and in the independent checker."""
+    from solvers.nsga3.evaluator import client_stock_series
+    seen_stock = False
+    for name in INSTANCES:
+        for path, sets_, params_, x in _random_solutions(name, n=10, seed=11):
+            rr = decode_full(x, sets_, params_)
+            S = client_stock_series(rr, sets_, params_)
+            for (l, p, t), s in S.items():
+                assert s <= params_["U_client"][l, p] + 1e-9, f"{name}: client {l} {p} t{t} over capacity"
+            hold = sum(params_["h_client"][p] * max(0, s) for (l, p, t), s in S.items())
+            assert compute_f1_detail(rr, sets_, params_)[1]["client_holding"] == pytest.approx(hold, abs=1e-3)
+            seen_stock |= hold > 0
+    assert seen_stock, "no random solution ever anticipated a delivery"
+
+
+def test_client_capacity_violation_is_reported():
+    """A solution delivering more in advance than the client can store is
+    infeasible in G and in the independent checker."""
+    from solvers.nsga3.problem import build_g_constraints
+    for path, sets_, params_, x in _random_solutions("instance_15_clients.json", n=40, seed=3):
+        rr = decode_full(x, sets_, params_)
+        from solvers.nsga3.evaluator import client_stock_series
+        S = client_stock_series(rr, sets_, params_)
+        held = [(l, p, t) for (l, p, t), s in S.items() if s > 0]
+        if not held:
+            continue
+        l, p, t = held[0]
+        tight = dict(params_)
+        tight["U_client"] = dict(params_["U_client"])
+        tight["U_client"][l, p] = S[l, p, t] - 1
+        assert max(build_g_constraints(rr, sets_, tight)) > 0
+        inst = Instance(path)
+        key = "U_client_cold" if p == "frigo" else "U_client_ambient"
+        inst.p = dict(inst.p)
+        inst.p[key] = dict(inst.p[key])
+        inst.p[key][str(l)] = S[l, p, t] - 1
+        bad, _ = check(inst, *from_route_result(rr))
+        assert any("capacity" in b for b in bad)
+        return
+    pytest.skip("no anticipated delivery found")
+
+
+def test_checker_rejects_fractional_malformed_and_unknown_trucks():
+    """The checker reports non-integer quantities and orders (f, y, r are
+    integers in the MILP), a route that does not return to the depot, and a
+    truck that is not in the fleet."""
+    path, sets_, params_, x = next(iter(_random_solutions("instance_5_clients.json", n=1, seed=1)))
+    rr = decode_full(x, sets_, params_)
+    inst = Instance(path)
+    routes, orders = from_route_result(rr)
+    assert not check(inst, routes, orders)[0]
+
+    t, k = next((t, k) for t, r in routes.items() for k, i in r.items() if i["qty"])
+    l = next(iter(routes[t][k]["qty"]))
+    frac = {tt: {kk: {"path": i["path"], "qty": dict(i["qty"])} for kk, i in r.items()} for tt, r in routes.items()}
+    frac[t][k]["qty"][l] += 0.5
+    assert any("non-integer quantity" in v for v in check(inst, frac, orders)[0])
+
+    bad_orders = {tt: dict(o) for tt, o in orders.items()}
+    bad_orders[sets_["T"][0]]["frigo"] = float(bad_orders[sets_["T"][0]]["frigo"]) + 0.5
+    assert any("non-integer order" in v for v in check(inst, routes, bad_orders)[0])
+
+    broken = {tt: dict(r) for tt, r in routes.items()}
+    broken[t] = dict(broken[t])
+    broken[t][k] = {"path": [sets_["O"], l], "qty": {l: 1}}
+    assert any("malformed route" in v for v in check(inst, broken, orders)[0])
+
+    ghost = {tt: dict(r) for tt, r in routes.items()}
+    ghost[t] = dict(ghost[t])
+    ghost[t][max(sets_["M"]) + 1] = routes[t][k]
+    assert any("unknown truck" in v for v in check(inst, ghost, orders)[0])

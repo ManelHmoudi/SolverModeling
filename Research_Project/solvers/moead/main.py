@@ -108,8 +108,7 @@ def run_moead(data_path=None, n_gen=N_GEN,
 
     repair_final_front (default True, matches NSGA-III/QI-NSGA-III): see
     run_nsga3's own docstring -- identical meaning here, same shared
-    _evaluate_pareto path (current production defaults use_two_opt=False,
-    use_delivery_shift=True apply automatically).
+    _evaluate_pareto path (delivery-shift repair).
     """
     n_runs = max(1, min(20, int(n_runs)))
 
@@ -252,8 +251,10 @@ def run_moead_report(output_path=DEFAULT_REPORT_PATH, data_path=None,
 
 
 if __name__ == "__main__":
+    from scripts.generate_synthetic_instances import SIZES
+    _INSTANCE_CHOICES = [str(n) for n in sorted(SIZES)]
     parser = argparse.ArgumentParser(description="MOEA/D solver for the many-objective IRP")
-    parser.add_argument("--instance", default="25", choices=["3", "5", "15", "25", "30", "40", "100"])
+    parser.add_argument("--instance", default="25", choices=_INSTANCE_CHOICES)
     parser.add_argument("--gen",  type=int,   default=N_GEN)
     parser.add_argument("--cx",   type=float, default=CROSSOVER_PROB)
     parser.add_argument("--mut",  type=float, default=None,

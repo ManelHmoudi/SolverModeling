@@ -25,6 +25,8 @@ REQUIRED_KEYS = (
     "I_O_init_frigo", "I_O_init_nonfrigo", "I_O_min_frigo", "I_O_min_nonfrigo",
     "I_O_max_frigo", "I_O_max_nonfrigo", "h_cold", "h_ambient",
     "F_order",
+    # client inventory
+    "h_client_cold", "h_client_ambient", "U_client_cold", "U_client_ambient",
     # finance
     "P_sale", "P_purchase", "L_S", "L_P",
     # CMEM
@@ -51,7 +53,7 @@ def instance_from_dict(data, data_path="<dict>"):
     missing = [k for k in REQUIRED_KEYS if k not in raw]
     if missing:
         raise KeyError(f"{data_path}: missing parameters {missing} "
-                       f"(run: python -m scripts.generate_synthetic_instances --migrate)")
+                       f"(regenerate: python -m scripts.generate_synthetic_instances)")
 
     N, clients, O = sets_raw["N"], sets_raw["clients"], sets_raw["O"]
     T, M = sets_raw["T"], sets_raw["M"]
@@ -94,6 +96,10 @@ def instance_from_dict(data, data_path="<dict>"):
         "h_frigo":       float(raw["h_cold"]),
         "h_nonfrigo":    float(raw["h_ambient"]),
         "F_order":       float(raw["F_order"]),
+        # client inventory: holding (€/unit/period) and end-of-period capacity (units), per class
+        "h_client":      {"frigo": float(raw["h_client_cold"]), "nonfrigo": float(raw["h_client_ambient"])},
+        "U_client":      {(l, p): float(raw[key][str(l)]) for l in clients
+                          for p, key in (("frigo", "U_client_cold"), ("nonfrigo", "U_client_ambient"))},
         # finance
         "P_sale":        {l: float(raw["P_sale"][str(l)]) for l in clients},
         "P_purchase":    float(raw["P_purchase"]),
@@ -103,9 +109,9 @@ def instance_from_dict(data, data_path="<dict>"):
         "alpha_co2":     raw["a"] + raw["g"] * raw["Cr"],                    # m/s²
         "beta_co2":      0.5 * raw["Cd"] * raw["A_f"] * raw["rho"],          # kg/m
         "w":             float(raw["w"]),                                    # kg
-        "unit_mass":   float(raw["unit_mass"]),
+        "unit_mass":     float(raw["unit_mass"]),                            # kg / unit
         "e_co2":         float(raw["e_co2"]),                                # kg CO2 / L
-        "fuel_energy": float(raw["fuel_energy"]),                      # J / L
+        "fuel_energy":   float(raw["fuel_energy"]),                          # J / L
     }
     for p in PRODUCT_CLASSES:
         for key in ("I_O_init", "I_O_min", "I_O_max"):

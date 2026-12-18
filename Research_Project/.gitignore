@@ -11,3 +11,9 @@ __pycache__/
 *_chromosomes.json
 solvers/function_merge/checkpoints/
 .venv/
+
+# CPLEX logs and node files of scripts/cplex_limits.py
+benchmarks/cplex/logs/
+
+# Progress log of a running campaign (results are the JSON files)
+results/campaign/run.log

@@ -11,9 +11,8 @@ regardless of the reference-direction weights, collapsing MOEA/D's
 decomposition to a cost-only comparison.
 
 Mirrors how NSGA-III's own ReferenceDirectionSurvival tracks nadir_point
-automatically across generations for the same normalization purpose, and
-how QI-NSGA-III's _normalise_F (solvers/qinsga3/algorithm.py) reuses that
-same tracked ideal/nadir pair -- MOEA/D has no equivalent built-in
+automatically across generations for the same normalization purpose
+(QI-NSGA-III uses that same survival) -- MOEA/D has no equivalent built-in
 mechanism, so this class provides one specific to it.
 
 update_nadir() is a separate method from _do(), not folded into it:

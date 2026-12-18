@@ -4,7 +4,7 @@ Many-Objective Inventory Routing Problem (IRP)
 Decision variables -- docs/model_formulation.md §4
 """
 
-PRODUCT_CLASSES = ("frigo", "nonfrigo")
+from .parameters import PRODUCT_CLASSES  # noqa: F401  (re-exported for constraints/objectives)
 
 
 def build_variables(mdl, sets_, params_):

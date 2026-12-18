@@ -165,7 +165,7 @@ return { x_i : x_i is non-dominated among {x_1,…,x_N} }
 `repair_final_front` (default on, matching NSGA-III/QI-NSGA-III) is applied
 AFTER this whole loop returns, by the caller
 (`solvers/nsga3/report_builder.py::_evaluate_pareto`, shared by all three
-solvers) — 2-opt route repair on the decoded chromosomes, Baldwinian, the
+solvers) — delivery-shift repair on the decoded chromosomes, Baldwinian, the
 chromosomes themselves untouched.
 
 ## Why pymoo's stock MOEA/D needed two subclasses
@@ -215,8 +215,7 @@ tens of thousands of €, CO₂ in kg, longest routes in hours, peak working
 capital in tens of thousands of €). NSGA-III's own environmental selection normalizes by
 objective *range* before comparing solutions (`ReferenceDirectionSurvival`
 tracks both an ideal point **and** a nadir point, monotonic across
-generations); QI-NSGA-III's `_normalise_F` reuses that exact same
-ideal/nadir pair. Investigating pymoo's `MOEAD._replace()` directly found
+generations), and QI-NSGA-III uses the same survival. Investigating pymoo's `MOEAD._replace()` directly found
 no equivalent: it passes only `ideal_point` to the decomposition, never
 `nadir_point`, and none of pymoo's shipped decomposition variants
 (`Tchebicheff`, `PBI`, `ASF`) normalize by range — every one of them
@@ -291,16 +290,3 @@ python -m solvers.moead.main --instance 25 --gen 200 --runs 5
 Or via the local web UI: `python main.py` → select an instance → run
 MOEA/D.
 
-To compare against QI-NSGA-III directly (fresh runs, no pre-existing
-cache required):
-
-```bash
-python -m sensitivity.compare_qinsga3_vs_moead --instance 100
-```
-
-To compare all three solvers together (NSGA-III, QI-NSGA-III, MOEA/D) on
-one shared instance/seed set/reference front:
-
-```bash
-python -m sensitivity.compare_3algos --instance 100
-```

@@ -38,58 +38,22 @@ def _build_delivery_rows(route_result, sets_, params_):
     return deliveries
 
 
-def _evaluate_pareto(pareto_X, sets_, params_, meta_base, repair: bool = False,
-                      use_or_opt: bool = False, use_single_relocation: bool = False,
-                      use_two_opt: bool = False, use_inter_route_relocate: bool = False,
-                      use_route_swap: bool = False, use_delivery_shift: bool = True):
+def _evaluate_pareto(pareto_X, sets_, params_, meta_base, repair: bool = False):
     """Evaluate Pareto chromosomes and return the run data dict.
 
-    Called after a fresh solver run and on every report refresh
-    (with potentially updated instance data). When repair=True, each
-    decoded route is passed through QINSGA3's post-decode 2-opt local
-    search (solvers/qinsga3/repair.py, Baldwinian: the chromosome itself
-    is unaffected, only the fitness/routes reported) before objectives
-    are computed -- shared by both NSGA3 and QINSGA3's report pipelines so
-    a repair_final_front flag means the same thing for either algorithm.
-
-    use_or_opt (default False, only meaningful when repair=True): forwarded
-    to _repair_route_result -- see its own use_or_opt docstring. Shared by
-    both algorithms' report pipelines for the same reason repair itself is,
-    so an Or-opt fairness comparison between NSGA-III and QI-NSGA-III (see
-    the earlier sensitivity campaigns (git history)) applies
-    identically to both sides.
-
-    use_single_relocation (default False, only meaningful when repair=True):
-    forwarded to _repair_route_result the same way -- see its own
-    use_single_relocation docstring.
-
-    use_two_opt (default False, only meaningful when repair=True): forwarded
-    to _repair_route_result the same way -- see its own use_two_opt
-    docstring.
-
-    use_inter_route_relocate (default False, only meaningful when
-    repair=True): forwarded to _repair_route_result the same way -- see
-    its own use_inter_route_relocate docstring.
-
-    use_route_swap (default False, only meaningful when repair=True):
-    forwarded to _repair_route_result the same way -- see its own
-    use_route_swap docstring.
-
-    use_delivery_shift (default True, only meaningful when repair=True):
-    forwarded to _repair_route_result the same way -- see its own
-    use_delivery_shift docstring.
+    Called after a fresh solver run and on every report refresh (with
+    potentially updated instance data), for every algorithm. When
+    repair=True, each decoded solution goes through the delivery-shift
+    local search (solvers/qinsga3/repair.py, Baldwinian: the chromosome is
+    unaffected, only the routes/fitness reported) before the objectives are
+    computed.
     """
     solutions = []
     for i, chromosome in enumerate(pareto_X):
         route_result = decode_full(chromosome, sets_, params_)
         if repair:
             from solvers.qinsga3.repair import _repair_route_result
-            route_result = _repair_route_result(route_result, sets_, params_, use_or_opt=use_or_opt,
-                                                 use_single_relocation=use_single_relocation,
-                                                 use_two_opt=use_two_opt,
-                                                 use_inter_route_relocate=use_inter_route_relocate,
-                                                 use_route_swap=use_route_swap,
-                                                 use_delivery_shift=use_delivery_shift)
+            route_result = _repair_route_result(route_result, sets_, params_)
 
         f1, f1_sub = compute_f1_detail(route_result, sets_, params_)
         f2         = compute_f2(route_result, sets_, params_)

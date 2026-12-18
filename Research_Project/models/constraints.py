@@ -1,10 +1,13 @@
 """
 Many-Objective Inventory Routing Problem (IRP)
 ===============================================
-Constraints C1-C17 -- docs/model_formulation.md §6.
+Constraints C1-C17 and C20 -- docs/model_formulation.md §6.
 (C18 and C19 are built with f4 and f3 in objectives.py.)
+Valid inequality VI1 -- docs/model_formulation.md §6 (strengthens the
+formulation without changing its feasible solutions).
 """
 
+from .objectives import client_stock
 from .variables import PRODUCT_CLASSES
 
 
@@ -84,6 +87,17 @@ def add_demand_constraints(mdl, vars_, sets_, params_):
                                == params_["q_lt"][l, t], ctname=f"C9_l{l}_t{t}")
 
 
+# ── Client inventory (C20) ─────────────────────────────────────────────────────
+
+def add_client_inventory_constraints(mdl, vars_, sets_, params_):
+    for l in sets_["clients"]:
+        for p in PRODUCT_CLASSES:
+            for t in sets_["T"]:
+                # C20: end-of-period client stock within the client's storage capacity
+                mdl.add_constraint(client_stock(mdl, vars_, sets_, params_, l, p, t) <= params_["U_client"][l, p],
+                                   ctname=f"C20_{p}_l{l}_t{t}")
+
+
 # ── Deliveries and vehicle compatibility (C10-C11) ────────────────────────────
 
 def add_delivery_constraints(mdl, vars_, sets_, params_):
@@ -128,9 +142,11 @@ def add_time_constraints(mdl, vars_, sets_, params_):
                 target = e[t, k] if j == O else a[j, t, k]
                 tag = "C14" if j == O else "C13"
                 # C13 / C14: arrival (resp. return) = departure + service + travel on used arcs.
-                # Tightest valid big-M with every time in [0, tau_max]:
+                # Valid big-M with every time in [0, tau_max]:
                 #   ">=" side: tau_max + travel  (target >= a_i - tau_max always holds)
                 #   "<=" side: tau_max           (target - a_i - travel <= tau_max always holds)
+                # (tau_max - travel on the "<=" side, and travel on the ">=" side for i = O,
+                # would also be valid; tested: same optimum and same root bound, so kept simple.)
                 mdl.add_constraint(target >= a[i, t, k] + travel - (tau_max + travel) * (1 - x[i, j, t, k]),
                                    ctname=f"{tag}_lb_{i}_{j}_t{t}_k{k}")
                 mdl.add_constraint(target <= a[i, t, k] + travel + tau_max * (1 - x[i, j, t, k]),
@@ -171,10 +187,32 @@ def add_symmetry_breaking(mdl, vars_, sets_, params_):
                                    ctname=f"C17_k{k1}_k{k2}_t{t}")
 
 
-def add_all_constraints(mdl, vars_, sets_, params_):
+# ── Valid inequality (VI1) ────────────────────────────────────────────────────
+
+def add_valid_inequalities(mdl, vars_, sets_, params_):
+    """VI1: a route lasts at least its service and travel time on the arcs it uses.
+
+    Not a new rule: C12-C14 force a_j = a_i + s_i + d_ij/v_k on every used arc
+    (no waiting), so summing along the route gives e_t,k = Σ (s_i + d_ij/v_k) x
+    in every feasible solution. Stated without big-M, it keeps the LP bound of
+    e_t,k (hence of f3) tight where the big-M of C13/C14 make it almost zero.
+    """
+    x, e = vars_["x"], vars_["e"]
+    s, d, v = params_["s"], params_["d"], params_["v"]
+    for t in sets_["T"]:
+        for k in sets_["M"]:
+            mdl.add_constraint(e[t, k] >= mdl.sum((s[i] + d[i, j] / v[k]) * x[i, j, t, k]
+                                                  for (i, j) in sets_["A"]),
+                               ctname=f"VI1_t{t}_k{k}")
+
+
+def add_all_constraints(mdl, vars_, sets_, params_, valid_inequalities=True):
     add_routing_constraints(mdl, vars_, sets_, params_)      # C1-C4
     add_depot_constraints(mdl, vars_, sets_, params_)        # C5-C8
     add_demand_constraints(mdl, vars_, sets_, params_)       # C9
+    add_client_inventory_constraints(mdl, vars_, sets_, params_)  # C20
     add_delivery_constraints(mdl, vars_, sets_, params_)     # C10-C11
     add_time_constraints(mdl, vars_, sets_, params_)         # C12-C16
     add_symmetry_breaking(mdl, vars_, sets_, params_)        # C17
+    if valid_inequalities:
+        add_valid_inequalities(mdl, vars_, sets_, params_)   # VI1

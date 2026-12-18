@@ -61,6 +61,28 @@ def cyclic_window(t, L, T):
     return [T[(pos - j) % n] for j in range(L)]
 
 
+def client_stock_series(route_result, sets_, params_):
+    """{(l, p, t): S} -- class-p stock at client l at the end of t
+    (delivered so far minus demand due so far; initial client stock 0).
+    Negative only for a late solution, which G already reports."""
+    T, clients = sets_["T"], sets_["clients"]
+    q, cold, frigo = params_["q_lt"], params_["requires_cold"], params_["frigo_trucks"]
+    served = {}
+    for t, routes in route_result["routes_data"].items():
+        for k, info in routes.items():
+            p = "frigo" if k in frigo else "nonfrigo"
+            for l_str, qty in info["qty"].items():
+                served[int(l_str), t, p] = served.get((int(l_str), t, p), 0) + qty
+    out = {}
+    for l in clients:
+        for p in PRODUCT_CLASSES:
+            cum = 0
+            for t in T:
+                cum += served.get((l, t, p), 0) - (q[l, t] if cold[l, t] == (p == "frigo") else 0)
+                out[l, p, t] = cum
+    return out
+
+
 # ── Objectives ────────────────────────────────────────────────────────────────
 
 def compute_f1_detail(route_result, sets_, params_):
@@ -76,9 +98,12 @@ def compute_f1_detail(route_result, sets_, params_):
     stock, orders = route_result["depot_stock"], route_result["orders"]
     depot_holding = sum(params_["h_frigo"] * stock[t]["frigo"]
                         + params_["h_nonfrigo"] * stock[t]["nonfrigo"] for t in T)
+    client_holding = sum(params_["h_client"][p] * max(0, S)
+                         for (l, p, t), S in client_stock_series(route_result, sets_, params_).items())
     ordering = params_["F_order"] * sum(1 for t in T for p in PRODUCT_CLASSES if orders[t][p] > 0)
-    total = transport + depot_holding + tw + ordering
+    total = transport + depot_holding + client_holding + tw + ordering
     return total, {"transport": round(transport, 4), "depot_holding": round(depot_holding, 4),
+                   "client_holding": round(client_holding, 4),
                    "time_windows": round(tw, 4), "ordering": round(ordering, 4)}
 
 

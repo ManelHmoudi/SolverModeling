@@ -12,18 +12,19 @@ build_g_constraints(), the single implementation shared with QI-NSGA-III.
 from pymoo.core.problem import ElementwiseProblem
 
 from .decoder   import decode_chromosome, build_routes, n_genes, PRODUCT_CLASSES
-from .evaluator import compute_f1, compute_f2, compute_f3, compute_f4, route_duration
+from .evaluator import compute_f1, compute_f2, compute_f3, compute_f4, route_duration, client_stock_series
 
 
 def n_constraints(sets_):
     nC, nT = len(sets_["clients"]), len(sets_["T"])
-    return nT + 2 * nC * nT + 4 * nT + len(PRODUCT_CLASSES)
+    return nT + 4 * nC * nT + 4 * nT + len(PRODUCT_CLASSES)
 
 
 def build_g_constraints(route_result, sets_, params_):
     """Constraint vector (g <= 0 feasible), fixed length n_constraints(sets_):
       - shift: latest return <= tau_max                                     (C15)
       - demand never late, per client, period AND class                     (C9, C10)
+      - client stock within the client's capacity, per client, class, period (C20)
       - depot stock between I_min and I_max at the end of each period       (C5)
       - cyclic plan: end-of-horizon stock == initial stock per class        (C7)
     """
@@ -51,6 +52,12 @@ def build_g_constraints(route_result, sets_, params_):
                 cum_del += served.get((l, t, p), 0)
                 cum_dem += q[l, t] if cold[l, t] == (p == "frigo") else 0
                 G.append(cum_dem - cum_del)
+
+    S = client_stock_series(route_result, sets_, params_)
+    for l in clients:
+        for p in PRODUCT_CLASSES:
+            for t in T:
+                G.append(S[l, p, t] - params_["U_client"][l, p])
 
     for p in PRODUCT_CLASSES:
         for t in T:

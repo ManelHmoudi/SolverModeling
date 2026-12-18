@@ -1,12 +1,13 @@
-"""QINSGA3 — Quantum-Inspired NSGA-III for the many-objective IRP."""
+"""QI-NSGA-III — NSGA-III with SBX + quantum block crossover for the many-objective IRP."""
 
-from .chromosome import QuantumPopulation
-from .algorithm  import run_qinsga3
-from .main       import run_qinsga3_solver, run_qinsga3_report, render_from_instance
+from .algorithm import QINSGA3, QubitRegister, irp_block_families, BLOCK_SHARE
+from .main      import run_qinsga3_solver, run_qinsga3_report, render_from_instance
 
 __all__ = [
-    "QuantumPopulation",
-    "run_qinsga3",
+    "QINSGA3",
+    "QubitRegister",
+    "irp_block_families",
+    "BLOCK_SHARE",
     "run_qinsga3_solver",
     "run_qinsga3_report",
     "render_from_instance",

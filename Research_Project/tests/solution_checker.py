@@ -61,9 +61,17 @@ def check(inst: Instance, routes, orders):
         for k, info in routes.get(t, {}).items():
             path = list(info["path"])
             qty = {int(l): q for l, q in info["qty"].items()}
-            if len(path) <= 2:
-                continue
             tag = f"t{t} k{k}"
+            if len(path) <= 2:                       # unused truck: nothing may be delivered
+                if qty or any(i != O for i in path):
+                    bad.append(f"{tag}: malformed route {path} (deliveries {qty})")
+                continue
+            if k not in inst.K:
+                bad.append(f"{tag}: unknown truck")
+                continue
+            for l, q in qty.items():
+                if abs(q - round(q)) > TOL:
+                    bad.append(f"{tag}: non-integer quantity {q} for client {l}")
             if path[0] != O or path[-1] != O:
                 bad.append(f"{tag}: route does not start/end at the depot")
             inner = path[1:-1]
@@ -104,7 +112,7 @@ def check(inst: Instance, routes, orders):
     for t in T:
         seen = {}
         for k, info in routes.get(t, {}).items():
-            if len(info["path"]) <= 2:
+            if len(info["path"]) <= 2 or k not in inst.K:
                 continue
             cls = inst.truck_class(k)
             for l in info["qty"]:
@@ -113,10 +121,15 @@ def check(inst: Instance, routes, orders):
                     bad.append(f"t{t}: client {l} served by two {cls} trucks ({seen[key]}, {k})")
                 seen[key] = k
 
-    # demand: per class, never late, never above the total
+    # demand: per class, never late, never above the total;
+    # client stock (delivered - due, initial 0) within capacity (C20)
+    client_hold = 0.0
+    h_client = {"frigo": p["h_client_cold"], "nonfrigo": p["h_client_ambient"]}
+    cap_key = {"frigo": "U_client_cold", "nonfrigo": "U_client_ambient"}
     for l in inst.clients:
         for cls in CLASSES:
             cum_del = cum_dem = 0.0
+            cap = p[cap_key[cls]][str(l)]
             total = sum(inst.q[l, t] for t in T if inst.demand_class(l, t) == cls)
             for t in T:
                 cum_del += delivered.get((l, t, cls), 0.0)
@@ -125,6 +138,9 @@ def check(inst: Instance, routes, orders):
                     bad.append(f"client {l} {cls}: late at t{t}")
                 if cum_del > total + TOL:
                     bad.append(f"client {l} {cls}: over-delivered at t{t}")
+                if cum_del - cum_dem > cap + TOL:
+                    bad.append(f"client {l} {cls}: stock {cum_del - cum_dem} > capacity {cap} at t{t}")
+                client_hold += h_client[cls] * max(0.0, cum_del - cum_dem)
             if abs(cum_del - total) > TOL:
                 bad.append(f"client {l} {cls}: total delivered {cum_del} != demand {total}")
 
@@ -137,6 +153,8 @@ def check(inst: Instance, routes, orders):
             r = float(orders[t][cls])
             if r < -TOL:
                 bad.append(f"{cls} t{t}: negative order")
+            if abs(r - round(r)) > TOL:
+                bad.append(f"{cls} t{t}: non-integer order {r}")
             if r > TOL:
                 n_orders += 1
             I = I + r - shipped[cls, t]
@@ -157,7 +175,7 @@ def check(inst: Instance, routes, orders):
           - sum(bought[x] for x in _window(t, p["L_P"], T)) for t in T}
 
     objectives = {
-        "f1": transport + depot_hold + tw + p["F_order"] * n_orders,
+        "f1": transport + depot_hold + client_hold + tw + p["F_order"] * n_orders,
         "f2": p["e_co2"] * co2_energy / p["fuel_energy"],
         "f3": sum(longest.values()),
         "f4": max(wc.values()),

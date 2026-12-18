@@ -443,7 +443,7 @@ let currentSuite = 'dtlz';
 
 const ALGO_LABEL = {
   nsga3:   'NSGA-III (classique)',
-  qinsga3: 'QI-NSGA-III (quantum-inspired)',
+  qinsga3: 'QI-NSGA-III (SBX + croisement quantique par blocs)',
   moead:   'MOEA/D (décomposition)',
 };
 const ALGO_ORDER = ['nsga3', 'qinsga3', 'moead'];
@@ -1271,7 +1271,7 @@ body {
     <div>
       <div class="part-eyebrow">Partie 1</div>
       <div class="part-title">Résolution &amp; validation par instance</div>
-      <div class="part-sub">Quatre méthodes appliquées aux instances du problème de tournées avec gestion des stocks (IRP) — un solveur exact par objectif, un solveur scalarisé, et deux métaheuristiques many-objective (NSGA-III et sa variante quantique-inspirée QI-NSGA-III).</div>
+      <div class="part-sub">Quatre méthodes appliquées aux instances du problème de tournées avec gestion des stocks (IRP) — un solveur exact par objectif, un solveur scalarisé, et des métaheuristiques many-objective (NSGA-III, sa variante QI-NSGA-III et MOEA/D).</div>
     </div>
   </div>
 
@@ -1410,7 +1410,7 @@ body {
           </div>
         </div>
         <h2 class="card-title">QI-NSGA-III</h2>
-        <p class="card-desc">Variante quantique-inspirée de NSGA-III, dont la convergence est pilotée par des portes de rotation adaptatives.</p>
+        <p class="card-desc">Variante de NSGA-III : la moitié des enfants est créée par un croisement quantique par blocs (le plan de livraison complet d&rsquo;un client est hérité d&rsquo;un seul parent, choisi par la mesure d&rsquo;un Q-bit ; une porte de rotation apprend quels blocs échanger).</p>
         <div class="runs-row">
           <span class="runs-label">Exécutions</span>
           <div class="runs-group" id="qi3RunsBtns">
