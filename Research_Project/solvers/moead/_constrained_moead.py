@@ -1,15 +1,14 @@
-"""ConstrainedMOEAD -- pymoo's own MOEAD, unmodified except for _replace(),
-which applies Deb (2000)'s parameter-free feasibility rule instead of a
+"""ConstrainedMOEAD -- pymoo's own MOEAD; _setup() drops pymoo's no-constraint
+assert and _replace() applies Deb (2000)'s parameter-free feasibility rule instead of a
 raw decomposition-value comparison. Needed because IRPProblem
 (solvers/nsga3/problem.py) declares real hard inequality constraints
 (n_ieq_constr = solvers.nsga3.problem.n_constraints: shift window, lateness
-per class, depot stock bounds, closed cycle), and pymoo's own MOEAD._setup() contains
+per class, client capacity, depot stock bounds, closed cycle), and pymoo's own MOEAD._setup() contains
 `assert not problem.has_constraints()` -- running vanilla MOEAD against
 IRPProblem crashes immediately at setup. Everything else (neighbor
 structure, weight vectors, _infill, crossover/mutation) is inherited from
-pymoo's MOEAD unchanged. See
-the earlier design notes (git history),
-"Constraint handling", for the full rationale, including why a static
+pymoo's MOEAD unchanged. See solvers/moead/README.md, "Constraint
+handling", for the full rationale, including why a static
 penalty-weight reformulation was rejected (it would add a tuning
 parameter with no counterpart on the NSGA-III/QI-NSGA-III side).
 

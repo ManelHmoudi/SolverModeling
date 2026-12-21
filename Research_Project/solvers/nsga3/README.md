@@ -19,7 +19,7 @@ against.
 | File | Role |
 |---|---|
 | `problem.py` | `IRPProblem` — pymoo `ElementwiseProblem` definition: decision-variable bounds (`xl`/`xu`), objective/constraint counts, and the `_evaluate` call that decodes and scores one chromosome. Shared with `solvers/qinsga3/` (imported directly, never duplicated). |
-| `decoder.py` | `decode_chromosome` (flat array → quantities + priorities) and `build_routes` (greedy nearest-neighbour heuristic turning quantities into vehicle routes within capacity, class and one-truck-per-class rules; depot-stock bounds, shift length and client capacity are reported in the constraint vector G, and time windows are soft costs in f1). |
+| `decoder.py` | `decode_chromosome` (flat array → quantities, priorities and supplier-order genes) and `build_routes` (greedy nearest-neighbour heuristic turning quantities into vehicle routes within capacity, class and one-truck-per-class rules; depot-stock bounds, shift length and client capacity are reported in the constraint vector G, and time windows are soft costs in f1). |
 | `evaluator.py` | The 4 objective functions computed from a decoded route: `compute_f1`, `compute_f2`, `compute_f3`, `compute_f4`/`compute_f4_detail`. |
 | `metrics.py` | Pareto-front quality indicators — Hypervolume (HV), Generational Distance (GD), Inverted GD (IGD), Spacing — via pymoo, optionally against a shared ideal/nadir for cross-run/cross-algorithm comparability. |
 | `main.py` | CLI + API entry point. `run_nsga3()` runs N independent seeded replications and caches the Pareto chromosomes; `run_nsga3_report()` also writes the HTML dashboard; `render_from_instance()` re-scores a cached run against an (edited) instance file without re-optimising. |

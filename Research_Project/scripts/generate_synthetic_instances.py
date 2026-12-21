@@ -29,8 +29,8 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 REPLICATES_DIR = os.path.join(DATA_DIR, "replicates")
 
 SIZES = ([3, 5, 8, 10, 15, 20, 25, 30, 40]
-         + list(range(100, 201, 10))
-         + [220, 250, 270, 300, 320, 350, 370, 400, 450, 500, 550, 600, 650, 700, 750, 800])
+         + list(range(100, 161, 10))
+         + [200, 250, 300, 400, 500, 600, 700, 800])
 
 # Petites instances (validation exacte CPLEX) : les clients 1..N_EXACT ont une
 # fenêtre « journée » ; au-delà, matin / après-midi / journée en alternance.

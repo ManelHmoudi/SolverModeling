@@ -2,7 +2,8 @@
 
 1. Decoder + evaluator vs. the independent checker (tests/solution_checker.py),
    on several instances and random chromosomes, with and without the
-   QI-NSGA-III repair: feasibility must agree, objectives must match.
+   final-front repair (delivery shift, used by every algorithm): feasibility
+   must agree, objectives must match.
 2. Independent formulation check: a decoded solution is fixed into the CPLEX
    model (models/) and must be feasible there with the same objective values.
 3. Unit checks of the specific editor remarks (E1-E3) and audit defects.

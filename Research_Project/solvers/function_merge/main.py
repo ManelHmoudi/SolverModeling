@@ -23,7 +23,7 @@ PROJECT_DIR = os.path.dirname(os.path.dirname(MODULE_DIR))
 if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 
-from models.parameters import load_instance
+from models.parameters import DEFAULT_DATA_PATH, load_instance
 from models.constraints import add_all_constraints
 from models.objectives  import build_all_objectives, peak_breakdown, exact_objective_values
 from models.variables   import build_variables
@@ -33,33 +33,36 @@ try:
 except ImportError:
     from report import compute_node_positions, write_report
 
-try:
-    from ..ObjectiveCalibration.main import build_report_data as _build_calibration_data
-except ImportError:
-    from solvers.objective_calibration.main import build_report_data as _build_calibration_data
+from solvers.objective_calibration.main import build_report_data as _build_calibration_data
 
 
 DEFAULT_REPORT_PATH = os.path.join(MODULE_DIR, "function_merge_report.html")
-CHECKPOINT_DIR      = os.path.join(MODULE_DIR, "checkpoints")
-CHECKPOINT_HISTORY  = os.path.join(CHECKPOINT_DIR, "history.json")
-SOLVE_LOG_PATH      = os.path.join(CHECKPOINT_DIR, "solve.log")
+CHECKPOINT_ROOT     = os.path.join(MODULE_DIR, "checkpoints")
+
+
+def _checkpoint_dir(data_path):
+    """One checkpoint folder per instance: a warm start is only ever loaded
+    on the instance that produced it."""
+    name = os.path.splitext(os.path.basename(data_path or DEFAULT_DATA_PATH))[0]
+    return os.path.join(CHECKPOINT_ROOT, name)
 
 
 class _CheckpointListener(SolutionListener):
-    """Saves every new incumbent to its own file in CHECKPOINT_DIR."""
+    """Saves every new incumbent to its own file in the instance's checkpoint folder."""
 
-    def __init__(self):
+    def __init__(self, ckpt_dir):
         super().__init__()
-        os.makedirs(CHECKPOINT_DIR, exist_ok=True)
+        os.makedirs(ckpt_dir, exist_ok=True)
+        self._dir      = ckpt_dir
+        self._history  = os.path.join(ckpt_dir, "history.json")
         self._count    = self._load_count()
         self._best_obj = float("inf")
 
-    @staticmethod
-    def _load_count():
-        if not os.path.exists(CHECKPOINT_HISTORY):
+    def _load_count(self):
+        if not os.path.exists(self._history):
             return 0
         try:
-            with open(CHECKPOINT_HISTORY) as fh:
+            with open(self._history) as fh:
                 return len(json.load(fh))
         except Exception:
             return 0
@@ -72,7 +75,7 @@ class _CheckpointListener(SolutionListener):
         self._count   += 1
         ts    = time.strftime("%Y%m%d_%H%M%S")
         fname = f"ckpt_{self._count:04d}_{ts}_obj{obj:.4f}.json"
-        fpath = os.path.join(CHECKPOINT_DIR, fname)
+        fpath = os.path.join(self._dir, fname)
         data  = {v.name: val for v, val in s.iter_var_values()
                  if v.is_binary() or v.is_integer()}
         record = {"n": self._count, "timestamp": ts, "objective": obj, "file": fname}
@@ -80,30 +83,31 @@ class _CheckpointListener(SolutionListener):
             with open(fpath, "w") as fh:
                 json.dump({"meta": record, "vars": data}, fh)
             history = []
-            if os.path.exists(CHECKPOINT_HISTORY):
+            if os.path.exists(self._history):
                 try:
-                    with open(CHECKPOINT_HISTORY) as fh:
+                    with open(self._history) as fh:
                         history = json.load(fh)
                 except Exception:
                     pass
             history.append(record)
-            with open(CHECKPOINT_HISTORY, "w") as fh:
+            with open(self._history, "w") as fh:
                 json.dump(history, fh, indent=2)
             print(f"[checkpoint #{self._count}] obj={obj:.4f}  → {fname}", flush=True)
         except OSError as exc:
             print(f"[checkpoint] Save failed: {exc}", flush=True)
 
 
-def _best_checkpoint_path():
-    if not os.path.exists(CHECKPOINT_HISTORY):
+def _best_checkpoint_path(ckpt_dir):
+    history_path = os.path.join(ckpt_dir, "history.json")
+    if not os.path.exists(history_path):
         return None
     try:
-        with open(CHECKPOINT_HISTORY) as fh:
+        with open(history_path) as fh:
             history = json.load(fh)
         if not history:
             return None
         best = min(history, key=lambda r: r["objective"])
-        return os.path.join(CHECKPOINT_DIR, best["file"])
+        return os.path.join(ckpt_dir, best["file"])
     except Exception:
         return None
 
@@ -142,6 +146,10 @@ def run_combined_solve(data_path=None, weights=None):
     calib = _build_calibration_data(data_path)
     ideal = calib["ideal"]
     bound = calib["nadir"]
+    missing = [k for k in ("f1", "f2", "f3", "f4") if k not in ideal or k not in bound]
+    if missing:
+        raise RuntimeError(f"Objective calibration found no ideal/nadir value for {missing} "
+                           f"on this instance: the normalised weighted sum cannot be built.")
 
     mdl, vars_, objectives = _build_model(sets_, params_)
 
@@ -178,7 +186,8 @@ def run_combined_solve(data_path=None, weights=None):
     mdl.parameters.workmem                     = 8192
     mdl.parameters.mip.strategy.file          = 2
 
-    best_ckpt = _best_checkpoint_path()
+    ckpt_dir  = _checkpoint_dir(data_path)
+    best_ckpt = _best_checkpoint_path(ckpt_dir)
     if best_ckpt and os.path.exists(best_ckpt):
         try:
             with open(best_ckpt) as fh:
@@ -194,10 +203,9 @@ def run_combined_solve(data_path=None, weights=None):
         except Exception as exc:
             print(f"[checkpoint] Could not load warmstart: {exc}", flush=True)
 
-    mdl.add_progress_listener(_CheckpointListener())
+    mdl.add_progress_listener(_CheckpointListener(ckpt_dir))
 
-    os.makedirs(CHECKPOINT_DIR, exist_ok=True)
-    with open(SOLVE_LOG_PATH, "a") as log_fh:
+    with open(os.path.join(ckpt_dir, "solve.log"), "a") as log_fh:
         log_fh.write(f"\n{'='*60}\n  Run started: {time.strftime('%Y-%m-%d %H:%M:%S')}\n{'='*60}\n")
         log_fh.flush()
 

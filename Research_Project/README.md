@@ -29,7 +29,9 @@ Research_Project/
 │   └── replicates/              Independent replicates per size (instance_{N}_clients_r{r}.json)
 ├── docs/
 │   ├── model_formulation.md     Full formulation (C1–C20, f1–f4) + answers to the editor's remarks
-│   └── modele_IRP_corrige.docx  The same model in French, with Word equations (for the paper)
+│   ├── modele_IRP_corrige.docx  The same model in French, with Word equations (for the paper)
+│   ├── reponse_remarques_modele.docx  Answers to the evaluation of the model (French)
+│   └── suivi_travaux.docx       Progress report (French)
 ├── tests/                       Independent solution checker + model tests (pytest)
 ├── scripts/                     Instance generator (+ --replicates), CPLEX validation, NSGA-III vs QI-NSGA-III
 │                                campaign, DTLZ/MaF benchmarks, ablation, plan export
@@ -51,7 +53,7 @@ routing constraints. Four conflicting objectives are optimised jointly:
 
 | Objective | Description |
 |---|---|
-| **f1** | Logistics cost (€): dispatch + distance per vehicle-km (empty return included) + load term + depot holding + time-window penalties + supplier ordering |
+| **f1** | Logistics cost (€): dispatch + distance per vehicle-km (empty return included) + load term + depot and client holding + time-window penalties + supplier ordering |
 | **f2** | CO₂ emissions (kg), linearised CMEM (Bektas & Laporte 2011) |
 | **f3** | Longest route of each period, summed over the periods (h): workload of the most loaded driver |
 | **f4** | Peak net working capital (€): stock value + receivables − payables per period, cyclic accounting |
@@ -71,7 +73,7 @@ f1–f4) independently of any specific solver.
 | Module | Approach | Objectives | Notes |
 |---|---|---|---|
 | `objective_calibration/` | Exact (CPLEX/DOcplex), one objective at a time | f1..f4 individually | Establishes each objective's own best/worst bound (ideal/nadir anchors) |
-| `function_merge/` | Exact (CPLEX/DOcplex), scalarised | min(f1+f2+f3+f4) | Single combined objective — a baseline, not Pareto-aware |
+| `function_merge/` | Exact (CPLEX/DOcplex), scalarised | min Σ w·(f − ideal)/(nadir − ideal), ideal/nadir from `objective_calibration` | Single combined objective — a baseline, not Pareto-aware |
 | `nsga3/` | Metaheuristic — NSGA-III (pymoo) | All 4, Pareto front | Reference many-objective solver — see [`solvers/nsga3/README.md`](solvers/nsga3/README.md) |
 | `qinsga3/` | Metaheuristic — NSGA-III + quantum block crossover (QI-NSGA-III) | All 4, Pareto front | This project's contribution — see [`solvers/qinsga3/README.md`](solvers/qinsga3/README.md) |
 | `moead/` | Metaheuristic — MOEA/D (pymoo) | All 4, Pareto front | Decomposition-based comparison baseline — see [`solvers/moead/README.md`](solvers/moead/README.md) |
@@ -90,7 +92,7 @@ by `python -m scripts.run_benchmarks` (MaF problems in `scripts/maf_problems.py`
 
 ## Entry points
 
-- `main.py` → `app.py` — a local Flask menu that launches any solver against
+- `main.py` → `app.py` — a local Flask menu that launches the CPLEX tools, NSGA-III and QI-NSGA-III against
   a selectable instance from `data/` and serves the resulting HTML reports.
 - Each solver is also independently runnable from the CLI:
   `python -m solvers.<module>.main` (see each module's README/docstring for flags).

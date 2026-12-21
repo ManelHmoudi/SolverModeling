@@ -56,9 +56,8 @@ MUTATION_PROB  = None  # pm = 1/D, computed dynamically once the instance is loa
 # NSGA3/QINSGA3's own N_PARTITIONS. Unlike those two, MOEA/D's population
 # size is NOT independently settable (pymoo's own MOEAD._setup(): one
 # individual per decomposed subproblem) -- this fixes it at 165, not the
-# 200 NSGA3/QINSGA3 use. See the earlier design notes (git history)
-# 2026-08-19-moead-integration-design.md's population-size discussion for
-# why 200 is not reachable for MOEA/D at any Das-Dennis partition count.
+# 200 NSGA3/QINSGA3 use: no Das-Dennis partition count gives 200
+# directions for 4 objectives (8 -> 165, 9 -> 220).
 N_PARTITIONS = 8
 
 SEEDS = [42, 137, 271, 491, 613, 733, 857, 977, 1009, 1123,
@@ -104,13 +103,13 @@ def run_moead(data_path=None, n_gen=N_GEN,
     (one individual per decomposed subproblem) -- it cannot be set
     independently. With the project's shared Das-Dennis N_PARTITIONS=8
     scheme (4 objectives), this is 165, not the 200 NSGA-III/QI-NSGA-III
-    use -- see the earlier design notes (git history)
+    use (no Das-Dennis partition count gives 200 directions for 4 objectives).
 
     repair_final_front (default True, matches NSGA-III/QI-NSGA-III): see
-    run_nsga3's own docstring -- identical meaning here, same shared
+    solvers/nsga3/main.py::solve -- identical meaning here, same shared
     _evaluate_pareto path (delivery-shift repair).
     """
-    n_runs = max(1, min(20, int(n_runs)))
+    n_runs = max(1, min(len(SEEDS), int(n_runs)))
 
     if data_path is None:
         data_path = os.path.join(PROJECT_DIR, "data", "instance_25_clients.json")
@@ -128,7 +127,7 @@ def run_moead(data_path=None, n_gen=N_GEN,
     effective_pop = len(ref_dirs)
 
     print(f"[MOEAD] {n_clients} clients | {len(sets_['T'])} periods | "
-          f"{len(sets_['M'])} vehicles | {n_clients * len(sets_['T'])} genes | "
+          f"{len(sets_['M'])} vehicles | {n_genes(sets_)} genes | "
           f"pop={effective_pop} (=len(ref_dirs), not independently settable) "
           f"gen={n_gen} | runs={n_runs}", flush=True)
 
@@ -152,9 +151,8 @@ def run_moead(data_path=None, n_gen=N_GEN,
                 decomposition  = NormalizedTchebycheff(),
                 sampling       = FloatRandomSampling(),
                 crossover      = SBX(prob=crossover_prob, eta=20),
-                # prob=1.0, prob_var=mutation_prob -- same per-gene-rate
-                # convention as solvers/nsga3/main.py::run_nsga3 (see its
-                # own long comment on prob vs prob_var).
+                # prob=1.0, prob_var=mutation_prob: per-gene rate 1/D, same
+                # convention as solvers/nsga3/main.py::make_algorithm.
                 mutation       = PM(prob=1.0, prob_var=mutation_prob, eta=20),
             )
 
@@ -215,7 +213,6 @@ def run_moead(data_path=None, n_gen=N_GEN,
             "seed":      raw["seed"],
             "elapsed_s": round(raw["elapsed"], 1),
             "n_evals":   raw["n_evals"],
-            "n_workers": 1,
         }
         runs_data.append(_evaluate_pareto(
             raw["pareto_X"], sets_, params_, per_run_meta, repair=repair_final_front,

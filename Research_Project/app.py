@@ -19,7 +19,6 @@ from solvers.function_merge.main import DEFAULT_REPORT_PATH as FM_REPORT_PATH, r
 from solvers.nsga3.main    import DEFAULT_REPORT_PATH as NSGA3_REPORT_PATH, run_nsga3_report, render_from_instance as nsga3_render_from_instance
 from solvers.nsga3.report  import render_html as nsga3_render_html
 from solvers.qinsga3.main  import DEFAULT_REPORT_PATH as QINSGA3_REPORT_PATH, run_qinsga3_report, render_from_instance as qinsga3_render_from_instance
-from solvers.moead.main    import DEFAULT_REPORT_PATH as MOEAD_REPORT_PATH, run_moead_report, render_from_instance as moead_render_from_instance
 
 
 # ── Async job tracker ────────────────────────────────────────────────────────
@@ -1492,16 +1491,6 @@ function setQi3Runs(n) {
   if (el) el.href = '{{ url_for("run_qinsga3_route") }}?instance=' + selectedInstance + '&runs=' + n;
 }
 
-let moeadRuns = 1;
-function setMoeadRuns(n) {
-  moeadRuns = n;
-  document.querySelectorAll('#moeadRunsBtns .runs-btn').forEach(b => {
-    b.classList.toggle('selected', parseInt(b.dataset.runs) === n);
-  });
-  const el = document.getElementById('moead-run');
-  if (el) el.href = '{{ url_for("run_moead_route") }}?instance=' + selectedInstance + '&runs=' + n;
-}
-
 const MOON_SVG = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
 const SUN_SVG  = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
 const icon  = document.getElementById('themeIcon');
@@ -1522,7 +1511,6 @@ function selectInstance(key) {
     ['fm-report', '{{ url_for("function_merge_report") }}'],
     ['n3-report', '{{ url_for("nsga3_report") }}'],
     ['qi3-report','{{ url_for("qinsga3_report") }}'],
-    ['moead-report', '{{ url_for("moead_report") }}'],
   ];
   pairs.forEach(([id, base]) => {
     const el = document.getElementById(id);
@@ -1532,8 +1520,6 @@ function selectInstance(key) {
   if (n3run) n3run.href = '{{ url_for("run_nsga3_route") }}?instance=' + key + '&runs=' + n3Runs;
   const qi3run = document.getElementById('qi3-run');
   if (qi3run) qi3run.href = '{{ url_for("run_qinsga3_route") }}?instance=' + key + '&runs=' + qi3Runs;
-  const moeadrun = document.getElementById('moead-run');
-  if (moeadrun) moeadrun.href = '{{ url_for("run_moead_route") }}?instance=' + key + '&runs=' + moeadRuns;
 }
 
 (function() {
@@ -1690,7 +1676,7 @@ def function_merge_report():
 @app.route("/nsga3/run")
 def run_nsga3_route():
     data_path, inst_key = _resolve_instance()
-    n_runs = max(1, min(20, int(request.args.get("runs", 1))))
+    n_runs = max(1, min(30, int(request.args.get("runs", 1))))
     job_id = _new_job("NSGA-III")
 
     def _run():
@@ -1729,7 +1715,7 @@ def nsga3_report():
 @app.route("/qinsga3/run")
 def run_qinsga3_route():
     data_path, inst_key = _resolve_instance()
-    n_runs = max(1, min(20, int(request.args.get("runs", 1))))
+    n_runs = max(1, min(30, int(request.args.get("runs", 1))))
     job_id = _new_job("QI-NSGA-III")
 
     def _run():
@@ -1761,45 +1747,6 @@ def qinsga3_report():
             run_qinsga3_report(output_path=QINSGA3_REPORT_PATH, data_path=data_path)
             data = qinsga3_render_from_instance(data_path)
         return nsga3_render_html(data, algo_label="QI-NSGA-III"), 200, {"Content-Type": "text/html; charset=utf-8"}
-    except Exception:
-        return render_error(traceback.format_exc()), 500
-
-
-@app.route("/moead/run")
-def run_moead_route():
-    data_path, inst_key = _resolve_instance()
-    n_runs = max(1, min(20, int(request.args.get("runs", 1))))
-    job_id = _new_job("MOEA/D")
-
-    def _run():
-        lock = _get_run_lock("moead", inst_key)
-        if not lock.acquire(blocking=False):
-            _job_error(job_id, f"Une exécution de MOEA/D pour l'instance {inst_key} est déjà en cours -- attendez qu'elle se termine.")
-            return
-        try:
-            run_moead_report(output_path=MOEAD_REPORT_PATH, data_path=data_path, n_runs=n_runs)
-            _job_done(job_id, f"/moead/report?instance={inst_key}")
-        except Exception:
-            tb = traceback.format_exc()
-            print(tb, flush=True)
-            _job_error(job_id, tb)
-        finally:
-            lock.release()
-
-    threading.Thread(target=_run, daemon=True).start()
-    return _JOB_PAGE.format(algo="MOEA/D", job_id=job_id), 200, {"Content-Type": "text/html; charset=utf-8"}
-
-
-@app.route("/moead/report")
-def moead_report():
-    data_path, _ = _resolve_instance()
-    try:
-        try:
-            data = moead_render_from_instance(data_path)
-        except FileNotFoundError:
-            run_moead_report(output_path=MOEAD_REPORT_PATH, data_path=data_path)
-            data = moead_render_from_instance(data_path)
-        return nsga3_render_html(data, algo_label="MOEA/D"), 200, {"Content-Type": "text/html; charset=utf-8"}
     except Exception:
         return render_error(traceback.format_exc()), 500
 

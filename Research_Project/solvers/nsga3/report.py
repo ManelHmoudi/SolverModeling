@@ -738,7 +738,7 @@ renderAll();
 </html>"""
 
 
-# ── Node layout (same logic as FunctionMerge) ────────────────────────────────
+# ── Node layout (same logic as function_merge) ────────────────────────────────
 def compute_node_positions(N, svg_w=480, svg_h=290):
     clients = sorted(n for n in N if n != 0)
     nc      = len(clients)

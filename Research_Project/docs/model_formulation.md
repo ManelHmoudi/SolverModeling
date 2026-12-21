@@ -52,9 +52,9 @@ The same model in French, for the paper: `docs/modele_IRP_corrige.docx`.
 | `F^O` | `F_order` | €/order | 50 |
 | `h^C_c`, `h^C_a` | `h_client_cold`, `h_client_ambient` | €/(unit·period) at a client | 0.18 / 0.075 (1.5 × depot: pharmacy storage space costs more per unit than a central warehouse) |
 | `U_l,p` | `U_client_cold`, `U_client_ambient` (per client) | units, end-of-period client stock of class p | largest one-period demand of class p of the client (0 without demand of that class) |
-| `π^S_l`, `π^P` | `P_sale`, `P_purchase` | €/unit | data / 5 |
+| `π^S_l`, `π^P_p` | `P_sale`, `P_purchase` | €/unit | data / 5 (same value for both classes in the current instances) |
 | `L^S`, `L^P` | `L_S`, `L_P` | periods (1 period = 15 days) | 3 (45 days) / 2 (30 days) |
-| CMEM: `g, C_r, C_d, A_f, ρ, a, w, μ, e^CO2, κ` | `g, Cr, Cd, A_f, rho, a, w, unit_mass, e_co2, fuel_energy` | see §5 (μ = mass of one unit, κ = fuel energy in J/L) | 9.81, 0.01, 0.7, 3.912, 1.2041, 0, 6350, 10, 2.67, 36e6 (vehicle values of the PRP: Bektaş & Laporte 2011; Demir, Bektaş & Laporte 2012) |
+| CMEM: `g, C_r, C_d, A_f, ρ, a, w, μ, e^CO2, κ` | `g, Cr, Cd, A_f, rho, a, w, unit_mass, e_co2, fuel_energy` | see §5 (μ = mass of one unit, κ = fuel energy in J/L; φ = engine and drivetrain efficiency, φ = 1 in the current code and instances: a constant factor on Z2, it changes no solution and no normalised HV) | 9.81, 0.01, 0.7, 3.912, 1.2041, 0, 6350, 10, 2.67, 36e6 (vehicle values of the PRP: Bektaş & Laporte 2011; Demir, Bektaş & Laporte 2012) |
 
 Derived constants: time big-M `τ^max + s + d_ij/v_k` (≥ side) and `τ^max` (≤ side), and
 `M^R_p = I^max_p − I^min_p + Σ_{k of class p} Q_k` (largest useful order, C8).
@@ -86,20 +86,20 @@ Z1 = Σ_tk F^V Σ_j x_0jtk + Σ_ijtk c_k d_ij x_ijtk + Σ_ijtk c^Q d_ij f_ijtk
    + Σ_p,t h_p I_p,t + Σ_l,p,t h^C_p S_l,p,t + Σ_l,t,k (c^E ε^k_l,t + c^L η^k_l,t) + F^O Σ_p,t z_p,t   [€]
      with c_k = c^D + c^R/v_k for k ∈ K^c, c_k = c^D otherwise
 
-Z2 = e^CO2 / κ · Σ_ijtk d^m_ij [ (a + g C_r)(w x_ijtk + μ f_ijtk) + ½ C_d A_f ρ v_k² x_ijtk ]    [kg]
+Z2 = e^CO2 / (φ κ) · Σ_ijtk d^m_ij [ (a + g C_r)(w x_ijtk + μ f_ijtk) + ½ C_d A_f ρ v_k² x_ijtk ]    [kg]
      (linearised CMEM, Bektas & Laporte 2011; v_k in m/s, d^m in m)
 
 Z3 = Σ_t C^max_t,   C^max_t ≥ e^k_t   ∀k                                                         (C19)   [h]
 
 Z4 = WC^max,   WC^max ≥ INV_t + AR_t − AP_t   ∀t                                                 (C18)   [€]
-     INV_t = π^P Σ_p I_p,t ;  AR_t = Σ_l π^S_l Σ_{t'∈Ω_{L^S}(t)} Y_l,t' ;  AP_t = π^P Σ_p Σ_{t'∈Ω_{L^P}(t)} r_p,t'
+     INV_t = Σ_p π^P_p I_p,t ;  AR_t = Σ_l π^S_l Σ_{t'∈Ω_{L^S}(t)} Y_l,t' ;  AP_t = Σ_p π^P_p Σ_{t'∈Ω_{L^P}(t)} r_p,t'
 ```
 
 ## 6. Constraints
 
 | # | Constraint |
 |---|---|
-| C1 | `Σ_j x_0jtk ≤ 1` |
+| C1 | `Σ_j x_0jtk ≤ 1` and `Σ_j x_0jtk = Σ_i x_i0tk` (return to the depot, implied by C2; stated for readability) |
 | C2 | flow conservation at every client, per vehicle and period (implies the return to the depot); at most one visit per client, vehicle and period (redundant: implied by C11 and C13; stated for readability) |
 | C3 | `f_ijtk ≤ Q_k x_ijtk`, j ≠ 0 |
 | C4 | `f_i0tk = 0` (return empty) |
@@ -147,7 +147,7 @@ Constraint vector G (fixed length `nT + 4nC·nT + 4nT + 2`): shift length (C15),
 ## 8. Verification and figures
 
 `python -m pytest tests -q` (53 tests):
-- independent checker vs decoder/evaluator on 6 instances, with and without repair, every repair move alone;
+- independent checker vs decoder/evaluator on 6 instances, with and without the delivery-shift repair;
 - CPLEX cross-check: decoded and repaired solutions fixed in the MILP are feasible there, with identical objectives;
 - reverse cross-check: CPLEX optima (each objective minimised alone, instances 3 and 5) read back as routes and orders pass the independent checker with identical objectives, so the MILP admits nothing that breaks a rule of the formulation;
 - the checker also rejects non-integer quantities and orders, malformed routes and unknown trucks;
@@ -165,7 +165,7 @@ Payoff table: instance with 15 clients (n_T = 4, 1 + 1 trucks), CPLEX, every row
 
 The financial objective f4 conflicts with the three operational ones: minimising f1 raises f4 by 32 %, and minimising f4 raises f1, f2 and f3 by 28 %. On this instance f2 and f3 almost coincide: with one truck per class, the longest route is essentially the longer of the two tours, so the shortest tours give both. Their conflict appears only with several trucks per class (from 30 clients), where balancing the routes (f3) costs kilometres (f2). (The 5-client instance gives the same picture: f1 → f4 +45 %, f4 → f1 +49 %.)
 
-Size limits of the exact model (`scripts/cplex_limits.py --until-fail --timelimit 0`, results in `benchmarks/cplex/validation.csv`): each objective minimised alone, CPLEX 22.2, **no time limit**, 6 cores, 4 GB working memory, search tree up to 15 GB (compressed node files on disk). Sizes are solved in increasing order; an objective that is not proven optimal at one size is not run on larger ones. Values are the exact objective values of the best solution; "opt" = proven optimal (relative gap ≤ 0.01 %).
+Size limits of the exact model (`scripts/cplex_limits.py --all --until-fail --timelimit 0 --out validation.csv`, results in `benchmarks/cplex/validation.csv`): each objective minimised alone, CPLEX 22.2, **no time limit**, 6 cores, 4 GB working memory, search tree up to 15 GB (compressed node files on disk). Sizes are solved in increasing order; an objective that is not proven optimal at one size is not run on larger ones. Values are the exact objective values of the best solution; "opt" = proven optimal (relative gap ≤ 0.01 %).
 
 | clients | n_T | trucks | variables | f1 (€) | f2 (kg) | f3 (h) | f4 (€) |
 |---|---|---|---|---|---|---|---|
@@ -185,7 +185,7 @@ Metaheuristic results (fronts, hypervolume, Wilcoxon tests, gap to CPLEX) come f
 
 ## 9. Experimental protocol
 
-- Budget in evaluations `pop × n_gen` for all algorithms (pop 200; MOEA/D has 165 subproblems and runs more generations); exact count in `meta["n_evals"]`.
+- Budget in evaluations `pop × n_gen` for all algorithms (pop 200; on the DTLZ/MaF benchmarks MOEA/D has 165 subproblems and runs more generations); exact count in `meta["n_evals"]`.
 - Serial evaluation; same final-front rule; same final repair; same SBX/PM operators (p_c 0.9, η 20, p_m 1/D).
 - Campaign `scripts/run_campaign.py`: NSGA-III and QI-NSGA-III on every instance of the series, 30 seeds per instance, paired Wilcoxon tests on the hypervolume (objectives normalised on the union of all fronts of the instance, reference point 1.1, HV divided by 1.1⁴); duplicate objective vectors removed from each front; gap of the best value of each objective to CPLEX up to 25 clients.
 - QI-NSGA-III = pymoo NSGA-III in which each child is, with probability 0.5, made by a quantum block crossover instead of SBX (then the same PM): each block of genes is copied whole from one of two random parents, the parent being chosen by measuring the block's Q-bit (P = sin²θ, θ starting at π/4); after each survival a rotation gate moves θ toward the share of surviving children that took the block from the second parent (step 0.01π, P kept in [0.1, 0.9]). IRP blocks: one per client (its quantity genes and priority gene), one per product class (its order genes); DTLZ/MaF: one per variable. Same uniform initial population, survival and budget as NSGA-III; with a block share of 0 it is NSGA-III bit for bit (`tests/test_qinsga3.py`). Both use a CV tournament whose ties are broken with the run's seeded generator (`solvers/nsga3/selection.py`; pymoo's own draws them from an unseeded one), so every run is reproducible from its seed.
@@ -206,6 +206,6 @@ Metaheuristic results (fronts, hypervolume, Wilcoxon tests, gap to CPLEX) come f
 - The f3 trade-off between trucks exists only with several trucks of a class: spreading clients shortens the longest route but adds fixed costs and kilometres. From 3 to 25 clients the fleet is 1 refrigerated + 1 standard truck (to keep CPLEX exact), so there f3 moves only through the route order and the choice of the delivery period; the fleet trade-off appears from 30 clients (2 + 2 trucks) on.
 - Repair bias: every repair move must strictly improve f1 (the economic driver) without worsening f2, f3, f4, so repair only moves solutions towards f1 inside their dominance cone. Report it; `scripts/run_ablation.py` compares the algorithms without repair.
 - Decoder bias: nearest-neighbour routes and one global priority gene per client restrict the search space (§7); the gap to CPLEX on small instances with n_T ≥ 4 measures this restriction.
-- MOEA/D uses the same evaluation budget but more generations (smaller population of subproblems); say so in the protocol.
+- MOEA/D (DTLZ/MaF benchmarks only) uses the same evaluation budget but more generations (smaller population of subproblems); say so in the protocol.
 - Reported objective values are recomputed from the solution (`exact_objective_values`): time-window penalties from the arrival times, ordering cost from the orders actually placed (r > 0). When an objective other than f1 is minimised, z and ε/η are only lower-bounded and may carry slack. For an f1 run stopped before optimality, CPLEX's gap is measured on the model's f1 (with that slack), so the reported gap can slightly overstate the gap of the reported value; proven optima are not affected.
 - All results produced before this reformulation are obsolete. The old deliverables were removed; they remain in the git history.

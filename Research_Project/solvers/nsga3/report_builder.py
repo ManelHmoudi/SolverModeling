@@ -1,7 +1,6 @@
-"""Shared report-building helpers used by both NSGA3 and QINSGA3.
-
-Extracted here so that QINSGA3 does not need to import private symbols
-from NSGA3.main, keeping the two solver modules fully decoupled.
+"""Report-building helpers shared by NSGA-III, QI-NSGA-III and MOEA/D
+(final-front evaluation with repair, report data), and used by
+scripts/run_campaign.py.
 """
 
 import numpy as np
@@ -209,7 +208,7 @@ def _build_report_data(runs_data):
         "I_O_init_frigo":    first["I_O_init_frigo"],
         "I_O_init_nonfrigo": first["I_O_init_nonfrigo"],
     }
-    for _extra in ("algorithm", "alpha_max", "alpha_min", "eta_cross", "repair_final_front"):
+    for _extra in ("algorithm", "repair_final_front"):
         if _extra in first:
             outer_meta[_extra] = first[_extra]
 

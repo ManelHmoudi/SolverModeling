@@ -129,7 +129,7 @@ def solve(algo="nsga3", data_path=None, pop_size=POP_SIZE, n_gen=N_GEN,
     (solvers/qinsga3/repair.py) by _evaluate_pareto, for every algorithm.
     """
     tag = "NSGA3" if algo == "nsga3" else "QINSGA3"
-    n_runs = max(1, min(20, int(n_runs)))
+    n_runs = max(1, min(len(SEEDS), int(n_runs)))
 
     if data_path is None:
         data_path = os.path.join(PROJECT_DIR, "data", "instance_25_clients.json")
@@ -218,7 +218,6 @@ def solve(algo="nsga3", data_path=None, pop_size=POP_SIZE, n_gen=N_GEN,
             "seed":      raw["seed"],
             "elapsed_s": round(raw["elapsed"], 1),
             "n_evals":   raw["n_evals"],
-            "n_workers": 1,
         }
         runs_data.append(_evaluate_pareto(
             raw["pareto_X"], sets_, params_, per_run_meta, repair=repair_final_front,

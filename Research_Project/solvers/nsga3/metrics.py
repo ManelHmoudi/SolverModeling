@@ -86,8 +86,7 @@ def compute_pareto_metrics(
     feasible MPIRP solutions, so GD/IGD partly measure proximity to that
     grid's own geometry rather than to the real problem's Pareto front. Pass
     build_empirical_reference_front(...)'s output here instead whenever a
-    pooled multi-run/multi-algorithm front is available (every fairness
-    campaign and production report build one) -- normalised with the SAME
+    pooled multi-run/multi-algorithm front is available -- normalised with the SAME
     global_ideal/global_nadir as F itself, so distances are measured in the
     same normalised space.
     """

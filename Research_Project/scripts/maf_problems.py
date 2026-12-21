@@ -255,9 +255,6 @@ _MAF_CLASSES = {
     "MAF5": MaF5, "MAF6": MaF6, "MAF7": MaF7,
 }
 
-MAF_PROBLEM_NAMES = ["MaF1", "MaF2", "MaF3", "MaF4", "MaF5", "MaF6", "MaF7"]
-MAF_DEGENERATE_PROBLEMS = set()  # MaF1-7 ont toutes un front analytique, quel que soit M
-
 
 def get_maf_problem(name, n_obj):
     key = name.upper()

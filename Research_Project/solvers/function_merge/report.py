@@ -203,7 +203,7 @@ function renderKPIs(){
     {cls:'f2', label:'f2 — CO₂ emissions',    val:o.f2, unit:'kg CO₂'},
     {cls:'f3', label:'f3 — Longest routes',   val:o.f3, unit:'hours'},
     {cls:'f4', label:'f4 — Working capital',  val:o.f4, unit:'currency'},
-    {cls:'cx', label:'Composite  f1+f2+f3+f4',val:o.composite, unit:'scalarised objective'},
+    {cls:'cx', label:'Composite  Σ w·(f − ideal)/(nadir − ideal)',val:o.composite, unit:'scalarised objective'},
   ];
   const row = document.getElementById('kpiRow');
   row.innerHTML = defs.map(d => `
@@ -465,7 +465,7 @@ function renderBFR(){
       <span class="bfr-col-formula bfr-formula-text">max<sub>t</sub> (Stock + Receivables − Payables)</span>
       <span class="bfr-col-value">${net}</span>
     </div>
-    <p class="formula">Scalarization: minimize f1 + f2 + f3 + f4</p>`;
+    <p class="formula">Scalarization: minimize Σ<sub>m</sub> w<sub>m</sub> (f<sub>m</sub> − ideal<sub>m</sub>) / (nadir<sub>m</sub> − ideal<sub>m</sub>)</p>`;
 }
 
 /* ── Boot ───────────────────────────────────────────────────────────────── */
