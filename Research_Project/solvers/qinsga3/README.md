@@ -32,6 +32,8 @@ Per generation (n = population size, everything except steps 2 and 5 is pymoo's 
    uniformly from the population; the Q-bit register is measured, and block
    k is copied whole from b if Q-bit k collapses to |1⟩ (probability
    P_k = sin²θ_k), otherwise from a; then the same polynomial mutation.
+   The parents of block children are drawn uniformly at random, not through the
+   tournament; block children skip duplicate elimination (SBX children do).
 3. **Evaluation** of the n children (n evaluations per generation, as NSGA-III).
 4. **Survival as NSGA-III**: parents ∪ children, non-dominated sorting with
    feasibility first, reference-direction niching (`ReferenceDirectionSurvival`).
@@ -104,7 +106,7 @@ QI-NSGA-III vs NSGA-III **11 wins, 0 losses, 14 ties**; vs MOEA/D 18 wins,
 QI-NSGA-III vs NSGA-III): DTLZ3 M3 0.087 vs 1.72, DTLZ3 M4 1.22 vs 4.10,
 MaF3 M3 0.083 vs 16.3, MaF3 M4 2.71 vs 93.5, DTLZ6 M3 0.078 vs 0.445.
 
-**IRP**: campaign with 30 seeds per instance being recomputed
+**IRP**: campaign with 30 seeds per instance (20 from 400 clients on) being recomputed
 (`scripts/run_campaign.py`, `results/campaign/summary.csv`; hypervolume,
 paired Wilcoxon). Development tests (5 seeds, median hypervolume): 40
 clients 0.442 vs NSGA-III 0.338 (4/5 seeds better), 100 clients 0.489 vs

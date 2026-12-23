@@ -54,17 +54,18 @@ many objectives there are.
 
 Deb & Jain (2014), Algorithm 1 (`NSGA-III(P₀, Z, N_gen)`), exactly as pymoo
 implements it — nothing in this project modifies pymoo's own `NSGA3`
-survival or mating:
+survival; the only change to mating is the seeded tie-break of the parent
+tournament (`seeded_tournament`, `solvers/nsga3/selection.py`):
 
 ```
 Input : reference directions Z = {z¹,…,z^H}  (Das–Dennis, N_PARTITIONS=8 → H=165)
         population size N (bumped to max(N, H) if H > N)
-        generation budget N_gen
+        evaluation budget N × N_gen (N_gen = 300), counting P₀
 
 P₀ ← RandomInit(N)                       # FloatRandomSampling, uniform in [xl, xu]
 Evaluate(P₀)                             # f1..f4 + constraints G, via IRPProblem._evaluate
-for t = 0 … N_gen-1:
-    Qₜ ← Variation(Pₜ)                   # selection + SBX(pc=0.9, η=20) + PM(pm=1/D, η=20)
+while evaluations < N × N_gen:           # P₀ + 299 offspring generations
+    Qₜ ← Variation(Pₜ)                   # seeded tournament + SBX(pc=0.9, η=20) + PM(pm=1/D, η=20)
     Evaluate(Qₜ)
     Rₜ ← Pₜ ∪ Qₜ                         # combined pool, size 2N
     (F₁, F₂, …) ← NonDominatedSort(Rₜ)   # constraint-domination: feasible always beats infeasible,
@@ -90,7 +91,7 @@ for t = 0 … N_gen-1:
             else:
                 ρⱼ* ← ∞                                   # exclude exhausted direction, retry
         P_{t+1} ← Sₜ
-return non-dominated front of P_{N_gen}
+return non-dominated front of the final population
 ```
 
 `Normalize` (extreme-point/intercept method, Deb & Jain 2014, §IV-A) and
@@ -103,7 +104,7 @@ crossover operator (quantum block crossover); its survival is unchanged.
 | Parameter | Value | Reference |
 |---|---|---|
 | `pop_size` | 200 | Fixed search budget, matched to `solvers/qinsga3` for a fair comparison |
-| `n_gen` | 300 | Equal generation budget across both solvers |
+| `n_gen` | 300 | Equal budget across both solvers: `pop_size × n_gen` = 60,000 evaluations (`n_eval` termination, initial population included) |
 | SBX crossover probability (`pc`) | 0.9 | Deb & Agrawal (1995) [1] |
 | SBX distribution index (`eta_c`) | 20 | Deb & Agrawal (1995) [1] |
 | PM distribution index (`eta_m`) | 20 | Deb & Agrawal (1995) [1] |

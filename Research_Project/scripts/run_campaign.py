@@ -12,7 +12,7 @@ when the run ends: an interrupted campaign resumes where it stopped.
 
 Usage:
     python -m scripts.run_campaign run --workers 10
-        # 30 seeds per instance, smallest instances first
+        # 30 seeds per instance (20 from 400 clients on), smallest instances first
         # (every instance of the series, 3 to 800 clients)
     python -m scripts.run_campaign analyse
         # results/campaign/summary.csv: HV per run (normalised on the union of
@@ -41,7 +41,13 @@ CPLEX_CSV = os.path.join(BASE_DIR, "benchmarks", "cplex", "validation.csv")
 ALGOS = ("nsga3", "qinsga3")
 POP, N_GEN, N_PARTITIONS = 200, 300, 8
 N_SEEDS = 30
+N_SEEDS_LARGE = 20                 # from LARGE_FROM clients on (runs of several hours each)
+LARGE_FROM = 400
 CAMPAIGN_SIZES = SIZES
+
+
+def seeds_for(n):
+    return SEEDS[:N_SEEDS_LARGE if n >= LARGE_FROM else N_SEEDS]
 
 
 def run_path(n, algo, seed):
@@ -88,7 +94,7 @@ def run_one(job):
 
 def run(workers):
     from multiprocessing import Pool
-    jobs = [(n, algo, seed) for n in CAMPAIGN_SIZES for seed in SEEDS[:N_SEEDS] for algo in ALGOS
+    jobs = [(n, algo, seed) for n in CAMPAIGN_SIZES for seed in seeds_for(n) for algo in ALGOS
             if not os.path.exists(run_path(n, algo, seed))]
     print(f"{len(jobs)} runs to do, {workers} in parallel", flush=True)
     with Pool(workers, maxtasksperchild=1) as pool:
@@ -119,7 +125,7 @@ def analyse():
     for n in CAMPAIGN_SIZES:
         runs = {}
         for algo in ALGOS:
-            for seed in SEEDS[:N_SEEDS]:
+            for seed in seeds_for(n):
                 path = run_path(n, algo, seed)
                 if os.path.exists(path):
                     with open(path, encoding="utf-8") as fh:
@@ -132,14 +138,14 @@ def analyse():
         scale = np.where(nadir - ideal > 1e-12, nadir - ideal, 1.0)
         hv_of = {key: (float(hv((np.array(r["F"]) - ideal) / scale)) / 1.1 ** 4 if r["F"] else 0.0)
                  for key, r in runs.items()}
-        paired = [s for s in SEEDS[:N_SEEDS] if all((a, s) in runs for a in ALGOS)]
+        paired = [s for s in seeds_for(n) if all((a, s) in runs for a in ALGOS)]
         p = ""
         if len(paired) >= 5:
             a, b = [hv_of["nsga3", s] for s in paired], [hv_of["qinsga3", s] for s in paired]
             if any(x != y for x, y in zip(a, b)):
                 p = round(float(wilcoxon(a, b).pvalue), 4)
         for algo in ALGOS:
-            mine = [(s, runs[algo, s]) for s in SEEDS[:N_SEEDS] if (algo, s) in runs]
+            mine = [(s, runs[algo, s]) for s in seeds_for(n) if (algo, s) in runs]
             if not mine:
                 continue
             vals = np.array([hv_of[algo, s] for s, _ in mine])
@@ -147,7 +153,11 @@ def analyse():
                    "hv_std": round(vals.std(), 4), "wilcoxon_p": p,
                    "front_mean": round(np.mean([len(r["F"]) for _, r in mine]), 1),
                    "time_mean_s": round(np.mean([r["total_s"] for _, r in mine]), 1)}
-            best = np.vstack([np.array(r["F"]) for _, r in mine if r["F"]]).min(axis=0)
+            feasible = [np.array(r["F"]) for _, r in mine if r["F"]]
+            if not feasible:          # no run of this algorithm found a feasible front
+                rows.append(row)
+                continue
+            best = np.vstack(feasible).min(axis=0)
             for j, obj in enumerate(("f1", "f2", "f3", "f4")):
                 row[f"best_{obj}"] = round(float(best[j]), 4)
                 if (n, obj) in cplex:
