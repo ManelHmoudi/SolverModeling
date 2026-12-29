@@ -50,6 +50,22 @@ def build_empirical_reference_front(F_pool: np.ndarray) -> np.ndarray:
     return F_unique[nd_idx]
 
 
+def normalised_hv(fronts: dict) -> dict:
+    """HV of each front {key: F}, normalised on the ideal/nadir of the union of
+    all the fronts (scale 1 where the range is ~0), reference point 1.1 on
+    every objective, divided by 1.1**n_obj. An empty front scores 0.0."""
+    kept = [np.asarray(F) for F in fronts.values() if len(F)]
+    if not kept:
+        return {key: 0.0 for key in fronts}
+    union = np.vstack(kept)
+    ideal, nadir = union.min(axis=0), union.max(axis=0)
+    scale = np.where(nadir - ideal > 1e-12, nadir - ideal, 1.0)
+    n_obj = union.shape[1]
+    hv = HV(ref_point=np.full(n_obj, 1.1))
+    return {key: float(hv((np.asarray(F) - ideal) / scale)) / 1.1 ** n_obj if len(F) else 0.0
+            for key, F in fronts.items()}
+
+
 def _spacing(F_norm: np.ndarray) -> float:
     n = len(F_norm)
     if n < 2:

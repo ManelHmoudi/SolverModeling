@@ -4,7 +4,7 @@ Many-Objective Inventory Routing Problem (IRP)
 Decision variables -- docs/model_formulation.md §4
 """
 
-from .parameters import PRODUCT_CLASSES  # noqa: F401  (re-exported for constraints/objectives)
+from .parameters import PRODUCT_CLASSES
 
 
 def build_variables(mdl, sets_, params_):

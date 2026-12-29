@@ -23,7 +23,6 @@ import numpy as np
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-from pymoo.indicators.hv import HV                               # noqa: E402
 from pymoo.optimize import minimize                              # noqa: E402
 from pymoo.termination import get_termination                    # noqa: E402
 from pymoo.util.nds.non_dominated_sorting import NonDominatedSorting  # noqa: E402
@@ -32,6 +31,7 @@ from scipy.stats import wilcoxon                                 # noqa: E402
 
 from models.parameters import load_instance                      # noqa: E402
 from solvers.nsga3.main import SEEDS, N_PARTITIONS, make_algorithm  # noqa: E402
+from solvers.nsga3.metrics import normalised_hv                  # noqa: E402
 from solvers.nsga3.problem import IRPProblem                     # noqa: E402
 
 SHARES = (0.0, 0.25, 0.5, 0.75, 1.0)
@@ -69,14 +69,10 @@ def main():
             print(f"seed {seed:5d} block_share {share:4.2f} front={len(F):3d} evals={n_evals} "
                   f"{time.time() - t0:6.1f}s", flush=True)
 
-    allF = np.vstack([F for F, _, _ in fronts.values() if len(F)])
-    ideal, nadir = allF.min(axis=0), allF.max(axis=0)
-    scale = np.where(nadir - ideal > 1e-12, nadir - ideal, 1.0)
-    hv = HV(ref_point=np.full(4, 1.1))
+    hv_of = normalised_hv({key: F for key, (F, _, _) in fronts.items()})
     rows = []
     for (share, seed), (F, n_evals, sec) in fronts.items():
-        value = float(hv((F - ideal) / scale)) / 1.1 ** 4 if len(F) else 0.0
-        rows.append({"block_share": share, "seed": seed, "hv": value, "front": len(F),
+        rows.append({"block_share": share, "seed": seed, "hv": hv_of[share, seed], "front": len(F),
                      "n_evals": n_evals, "seconds": round(sec, 1)})
 
     out_dir = os.path.join(BASE_DIR, "results")

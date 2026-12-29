@@ -17,3 +17,6 @@ benchmarks/cplex/logs/
 
 # Progress log of a running campaign (results are the JSON files)
 results/campaign/run.log
+
+# Personal IDE configuration
+.vscode/

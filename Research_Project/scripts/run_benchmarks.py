@@ -5,7 +5,8 @@ Protocol (Cui et al. 2025, Table 2), identical for the three algorithms:
   * Das-Dennis directions p = 12 (M = 3, H = 91) and p = 7 (M = 4, H = 120);
     population = H rounded up to a multiple of 4 (NSGA-III, QI-NSGA-III),
     = H for MOEA/D (one individual per subproblem);
-  * budget 30,000 evaluations; SBX p_c = 1.0, eta 20; PM 1/n_var, eta 20;
+  * budget ~30,000 evaluations (30,084 NSGA-III/QI and 30,030 MOEA/D at M = 3,
+    30,000 at M = 4); SBX p_c = 1.0, eta 20; PM 1/n_var, eta 20;
   * 30 seeds, the same for every algorithm;
   * final front = non-dominated set of the last population (same rule for all);
   * IGD to the true Pareto front (Das-Dennis p = 140 for M = 3, 37 for M = 4).
@@ -33,9 +34,8 @@ import numpy as np
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-SEEDS = [42, 137, 271, 491, 613, 733, 857, 977, 1009, 1123,
-         1249, 1373, 1499, 1609, 1733, 1871, 1997, 2113, 2237, 2351,
-         2467, 2593, 2711, 2837, 2953, 3079, 3191, 3313, 3433, 3557]
+from solvers.nsga3.main import SEEDS    # noqa: E402
+
 ALGOS = ("nsga3", "qinsga3", "moead")
 PARTITIONS = {3: 12, 4: 7}
 TRUE_FRONT_PARTITIONS = {3: 140, 4: 37}

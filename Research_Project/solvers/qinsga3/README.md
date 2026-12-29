@@ -3,9 +3,10 @@
 This project's contribution: NSGA-III in which **half of the offspring are
 made by a quantum-inspired block crossover** instead of SBX. A block is a
 group of genes that belong together; the child copies each whole block from
-one of its two parents. On the IRP a block is the whole delivery plan of one
-client, so a good plan for a client is passed on intact instead of being
-mixed gene by gene. **Which parent gives each block is decided by measuring
+one of its two parents. On the IRP a block is all the genes of one client
+(its delivery plan) or of one product class, so a good plan is passed on
+intact instead of being mixed gene by gene; on the continuous benchmarks a
+block is a single variable. **Which parent gives each block is decided by measuring
 a Q-bit register** (one Q-bit per block), and a **rotation gate** learns,
 generation after generation, for which blocks mixing the two parents pays
 off. Everything else is pymoo's NSGA-III, unchanged. Benchmarked against
@@ -100,7 +101,9 @@ seeded generator. A run is now fully determined by its seed
 ## Results
 
 **DTLZ1–7 / MaF1–7** (`scripts/run_benchmarks.py`, Cui et al. 2025 protocol:
-M = 3 and 4, 30,000 evaluations, 30 seeds; IGD, Mann–Whitney at 5 %):
+M = 3 and 4, ≈30 000 evaluations (30 084 for NSGA-III/QI and 30 030 for
+MOEA/D at M = 3, 30 000 at M = 4), 30 seeds; IGD, two-sided Mann–Whitney at
+5 %, win/loss/tie decided by the median, no multiple-comparison correction):
 QI-NSGA-III vs NSGA-III **11 wins, 0 losses, 14 ties**; vs MOEA/D 18 wins,
 5 losses, 2 ties. Largest gains on the multimodal problems (median IGD,
 QI-NSGA-III vs NSGA-III): DTLZ3 M3 0.087 vs 1.72, DTLZ3 M4 1.22 vs 4.10,
@@ -108,7 +111,7 @@ MaF3 M3 0.083 vs 16.3, MaF3 M4 2.71 vs 93.5, DTLZ6 M3 0.078 vs 0.445.
 
 **IRP**: campaign with 30 seeds per instance (20 from 400 clients on) being recomputed
 (`scripts/run_campaign.py`, `results/campaign/summary.csv`; hypervolume,
-paired Wilcoxon). Development tests (5 seeds, median hypervolume): 40
+paired Wilcoxon on the seeds, no multiple-comparison correction). Development tests (5 seeds, median hypervolume): 40
 clients 0.442 vs NSGA-III 0.338 (4/5 seeds better), 100 clients 0.489 vs
 0.294 (5/5 seeds better).
 
@@ -122,7 +125,7 @@ All with the same budget and seeds as NSGA-III (IRP: hypervolume, 5 seeds at
 | Partner b = best member of a's niche, Q-bits learning (IRP) | much worse than NSGA-III at 100 clients (loss of diversity) |
 | Partner b = better of two random members (IRP) | much worse than NSGA-III at 100 clients |
 | Rotation step δ = 0.05 π (IRP) | Q-bits saturate at 0.1 / 0.9; better than δ = 0.01 π at 40 clients (0.538 vs 0.442) but worse at 100 clients (0.396 vs 0.489) |
-| P_k fixed at 1/2 (no Q-bits) | DTLZ/MaF 15 wins / 0 losses vs NSGA-III; face to face with the Q-bit version 1 win / 3 losses / 21 ties; same level on the IRP |
+| P_k fixed at 1/2 (no Q-bits) | DTLZ/MaF 15 wins / 0 losses vs NSGA-III; face to face with the Q-bit version 1 win / 3 losses / 21 ties; same level on the IRP. Measured Q-bit probabilities stay around 0.5 (0.36–0.65 at the end of runs on DTLZ2, DTLZ3, MaF3), consistent with this ablation: the gain comes mainly from the block crossover operator rather than from Q-bit learning |
 | Block share 0.25 / 0.75 / 1.0 (IRP) | worse than 0.5 at 40 and 100 clients; 1.0 (no SBX) worse than NSGA-III at 40 clients |
 | Share chosen by an adaptive Q-bit (rotation gate toward the operator whose children survive / progress / dominate) | on the IRP the Q-bit drifts to 20–30 % blocks and is worse than a fixed 0.5 for all four credit rules tested; on DTLZ/MaF 12 wins / 0 losses vs NSGA-III (fixed 0.5: 15 / 0) |
 | SBX + differential evolution (DE/rand/1, CR 0.1) chosen by a Q-bit | DTLZ/MaF 17 wins / 1 loss vs NSGA-III, but on the IRP worse than NSGA-III from 25 clients on (DE moves break the delivery plans) |

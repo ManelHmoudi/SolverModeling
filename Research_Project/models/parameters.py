@@ -12,7 +12,7 @@ import os
 BASE_DIR          = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DATA_PATH = os.path.join(BASE_DIR, "data", "instance_15_clients.json")
 
-PRODUCT_CLASSES = ("frigo", "nonfrigo")
+PRODUCT_CLASSES = ("frigo", "nonfrigo")  # intentionally defined here and in the solver decoder: keeps the reference model independent from the solver
 
 REQUIRED_KEYS = (
     # demand and fleet

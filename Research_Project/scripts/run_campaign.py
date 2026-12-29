@@ -56,7 +56,7 @@ def run_path(n, algo, seed):
 
 # ── One run ───────────────────────────────────────────────────────────────────
 
-def _front_X(algo, sets_, params_, seed):
+def _search(algo, sets_, params_, seed):
     from pymoo.optimize import minimize
     from pymoo.termination import get_termination
     from pymoo.util.ref_dirs import get_reference_directions
@@ -75,7 +75,7 @@ def run_one(job):
     from solvers.nsga3.report_builder import _evaluate_pareto
     sets_, params_ = load_instance(os.path.join(BASE_DIR, "data", f"instance_{n}_clients.json"))
     t0 = time.time()
-    X, n_evals = _front_X(algo, sets_, params_, seed)
+    X, n_evals = _search(algo, sets_, params_, seed)
     search_s = time.time() - t0
     F = np.empty((0, 4))
     if X is not None and len(X):
@@ -117,10 +117,9 @@ def _cplex_reference():
 
 
 def analyse():
-    from pymoo.indicators.hv import HV
     from scipy.stats import wilcoxon
+    from solvers.nsga3.metrics import normalised_hv
     cplex = _cplex_reference()
-    hv = HV(ref_point=np.full(4, 1.1))
     rows = []
     for n in CAMPAIGN_SIZES:
         runs = {}
@@ -130,27 +129,23 @@ def analyse():
                 if os.path.exists(path):
                     with open(path, encoding="utf-8") as fh:
                         runs[algo, seed] = json.load(fh)
-        fronts = [np.array(r["F"]) for r in runs.values() if r["F"]]
-        if not fronts:
+        fronts = {key: np.array(r["F"]) for key, r in runs.items()}
+        if not any(len(F) for F in fronts.values()):
             continue
-        union = np.vstack(fronts)
-        ideal, nadir = union.min(axis=0), union.max(axis=0)
-        scale = np.where(nadir - ideal > 1e-12, nadir - ideal, 1.0)
-        hv_of = {key: (float(hv((np.array(r["F"]) - ideal) / scale)) / 1.1 ** 4 if r["F"] else 0.0)
-                 for key, r in runs.items()}
+        hv_of = normalised_hv(fronts)
         paired = [s for s in seeds_for(n) if all((a, s) in runs for a in ALGOS)]
         p = ""
         if len(paired) >= 5:
             a, b = [hv_of["nsga3", s] for s in paired], [hv_of["qinsga3", s] for s in paired]
             if any(x != y for x, y in zip(a, b)):
-                p = round(float(wilcoxon(a, b).pvalue), 4)
+                p = float(f"{wilcoxon(a, b).pvalue:.3g}")
         for algo in ALGOS:
             mine = [(s, runs[algo, s]) for s in seeds_for(n) if (algo, s) in runs]
             if not mine:
                 continue
             vals = np.array([hv_of[algo, s] for s, _ in mine])
             row = {"clients": n, "algo": algo, "runs": len(mine), "hv_mean": round(vals.mean(), 4),
-                   "hv_std": round(vals.std(), 4), "wilcoxon_p": p,
+                   "hv_std": round(vals.std(ddof=1), 4) if len(vals) > 1 else 0.0, "wilcoxon_p": p,
                    "front_mean": round(np.mean([len(r["F"]) for _, r in mine]), 1),
                    "time_mean_s": round(np.mean([r["total_s"] for _, r in mine]), 1)}
             feasible = [np.array(r["F"]) for _, r in mine if r["F"]]

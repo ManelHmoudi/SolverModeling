@@ -8,7 +8,7 @@ formulation without changing its feasible solutions).
 """
 
 from .objectives import client_stock
-from .variables import PRODUCT_CLASSES
+from .parameters import PRODUCT_CLASSES
 
 
 def _net_delivery(mdl, f, N, l, t, k):

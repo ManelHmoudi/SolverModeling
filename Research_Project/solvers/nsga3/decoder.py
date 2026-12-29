@@ -16,7 +16,7 @@ a constraint of the model itself, C11):
   * routes are built truck after truck by nearest neighbour, ordered by the priority genes.
 """
 
-PRODUCT_CLASSES = ("frigo", "nonfrigo")
+PRODUCT_CLASSES = ("frigo", "nonfrigo")  # intentionally defined here and in models/parameters.py: keeps the reference model independent from the solver
 
 # Heuristic of the decoder, not a model parameter: an anticipated delivery
 # smaller than this is not worth a stop. Mandatory deliveries are never dropped.

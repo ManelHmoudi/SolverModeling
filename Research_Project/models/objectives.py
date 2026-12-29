@@ -10,7 +10,7 @@ f3 -- Longest route per period, summed over the periods (h)
 f4 -- Peak net working capital (€), cyclic (steady-state) accounting
 """
 
-from .variables import PRODUCT_CLASSES
+from .parameters import PRODUCT_CLASSES
 
 
 def cyclic_window(t, L, T):

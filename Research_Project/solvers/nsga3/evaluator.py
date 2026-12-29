@@ -4,7 +4,7 @@ Implements exactly docs/model_formulation.md §5 -- the same formulas as
 models/objectives.py.
 """
 
-PRODUCT_CLASSES = ("frigo", "nonfrigo")
+from .decoder import PRODUCT_CLASSES
 
 
 # ── Route-level helpers (shared with solvers/qinsga3/repair.py) ──────────────
@@ -57,6 +57,8 @@ def time_window_penalty(l, t, arrival, params_):
 
 
 def cyclic_window(t, L, T):
+    """Periods t, t-1, ..., t-L+1 of a repeating horizon (indices wrap around).
+    Same definition as models/objectives.py, kept separate so the two stay independent."""
     n, pos = len(T), T.index(t)
     return [T[(pos - j) % n] for j in range(L)]
 

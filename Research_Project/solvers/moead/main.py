@@ -39,6 +39,7 @@ from pymoo.termination             import get_termination
 
 from models.parameters            import load_instance
 from solvers.nsga3.decoder import n_genes
+from solvers.nsga3.main import SEEDS as _ALL_SEEDS
 from solvers.nsga3.problem        import IRPProblem
 from solvers.nsga3.report         import write_report, generate_and_open
 from solvers.nsga3.report_builder import _evaluate_pareto, _build_report_data
@@ -60,8 +61,7 @@ MUTATION_PROB  = None  # pm = 1/D, computed dynamically once the instance is loa
 # directions for 4 objectives (8 -> 165, 9 -> 220).
 N_PARTITIONS = 8
 
-SEEDS = [42, 137, 271, 491, 613, 733, 857, 977, 1009, 1123,
-         1249, 1373, 1499, 1609, 1733, 1871, 1997, 2113, 2237, 2351]
+SEEDS = _ALL_SEEDS[:20]   # at most 20 runs from the web app
 
 _run_lock = threading.Lock()
 
