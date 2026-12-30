@@ -29,9 +29,7 @@ Research_Project/
 │   └── replicates/              Independent replicates per size (instance_{N}_clients_r{r}.json)
 ├── docs/
 │   ├── model_formulation.md     Full formulation (C1–C20, f1–f4) + answers to the editor's remarks
-│   ├── modele_IRP_corrige.docx  The same model in French, with Word equations (for the paper)
-│   ├── reponse_remarques_modele.docx  Answers to the evaluation of the model (French)
-│   └── suivi_travaux.docx       Progress report (French)
+│   └── modele_IRP_corrige.docx  The same model in French, with Word equations (for the paper)
 ├── tests/                       Independent solution checker + model tests (pytest)
 ├── scripts/                     Instance generator (+ --replicates), CPLEX validation, NSGA-III vs QI-NSGA-III
 │                                campaign, DTLZ/MaF benchmarks, ablation, plan export
