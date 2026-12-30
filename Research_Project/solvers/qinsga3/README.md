@@ -149,8 +149,11 @@ python -m solvers.qinsga3.main --instance 25 --pop 200 --gen 200 --runs 3
 Or via the local web UI: `python main.py` → select an instance → run
 QI-NSGA-III.
 
-Ablation (block share 0, 0.25, 0.5, 0.75, 1; 0 = NSGA-III):
+Ablation (block share 0, 0.25, 0.5, 0.75, 1; 0 = NSGA-III; plus 0.5 with P fixed
+at 1/2, i.e. the Q-bits never rotate), parallel and resumable, one JSON per run in
+`results/ablation/<instance>/`:
 
 ```bash
-python -m scripts.run_ablation --instance data/instance_100_clients.json --seeds 10
+python -m scripts.run_ablation run --instance data/instance_100_clients.json --seeds 20 --workers 10
+python -m scripts.run_ablation analyse --instance data/instance_100_clients.json   # summary.csv
 ```
