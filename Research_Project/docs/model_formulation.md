@@ -97,36 +97,58 @@ Z4 = WC^max,   WC^max ≥ INV_t + AR_t − AP_t   ∀t                          
 
 ## 6. Constraints
 
+### 6.1 Vehicle routes
+
 | # | Constraint |
 |---|---|
 | C1 | `Σ_j x_0jtk ≤ 1` and `Σ_j x_0jtk = Σ_i x_i0tk` (return to the depot, implied by C2; stated for readability) |
 | C2 | flow conservation at every client, per vehicle and period (implies the return to the depot); at most one visit per client, vehicle and period (redundant: implied by C11 and C13; stated for readability) |
 | C3 | `f_ijtk ≤ Q_k x_ijtk`, j ≠ 0 |
 | C4 | `f_i0tk = 0` (return empty) |
+| C11 | `Σ_{i∈N} f_iltk − Σ_{j∈N} f_ljtk ≥ u^k_l,t`  ∀l,t,k (no empty visit; with C3 and integer f, no subtour) and `Σ_{k∈K^p} u^k_l,t ≤ 1`  ∀l,t,p (one truck per class, client and period) |
+
+### 6.2 Depot stock and supplier orders
+
+| # | Constraint |
+|---|---|
 | C5 | `I^min_p ≤ I_p,t ≤ I^max_p` |
 | C6 | `I_p,t = I_p,t−1 + r_p,t − Σ_l Σ_{t'≥t, p(l,t')=p} y_l,t,t'`, `I_p,0 = I^0_p` |
 | C7 | `I_p,n_T = I^0_p` (closed cycle) |
 | C8 | `r_p,t ≤ M^R_p z_p,t` |
+
+### 6.3 Deliveries and client stock
+
+| # | Constraint |
+|---|---|
 | C9 | `Σ_{t≤t'} y_l,t,t' = q_l,t'` (on time or early, never late) |
 | C10 | `Σ_{k∈K^p} (Σ_{i∈N} f_iltk − Σ_{j∈N} f_ljtk) = Σ_{t'≥t, p(l,t')=p} y_l,t,t'`   ∀l∈C, t∈T, p∈P |
-| C11 | `Σ_{i∈N} f_iltk − Σ_{j∈N} f_ljtk ≥ u^k_l,t`  ∀l,t,k (no empty visit; with C3 and integer f, no subtour) and `Σ_{k∈K^p} u^k_l,t ≤ 1`  ∀l,t,p (one truck per class, client and period) |
+| C20 | `S_l,p,t ≤ U_l,p`  ∀l∈C, p∈P, t∈T (client storage capacity, end of period) |
+
+### 6.4 Time and schedules
+
+| # | Constraint |
+|---|---|
 | C12 | `a^k_0,t = 0` |
 | C13 | `a^k_j,t = a^k_i,t + s + d_ij/v_k` if `x_ijtk = 1`, j ≠ 0 (big-M `τ^max + s + d_ij/v_k` on the ≥ side, `τ^max` on the ≤ side; for i = 0, s is the loading time) |
 | C14 | `e^k_t = a^k_i,t + s + d_i0/v_k` if `x_i0tk = 1` |
 | C15 | `e^k_t ≤ τ^max Σ_j x_0jtk` (shift length; e = 0 for an unused vehicle) |
 | C16 | `ε^k_l,t ≥ ET_l − a^k_l,t − ET_l(1 − u^k_l,t)`, `η^k_l,t ≥ a^k_l,t − LT_l − max(0, τ^max − LT_l)·(1 − u^k_l,t)` (soft windows: penalised in Z1, never infeasible) |
-| C17 | symmetry breaking, not a rule of the problem: identical vehicles (class, Q, v), each period: `Σ_j x_0jtk ≥ Σ_j x_0jtk'` for k < k' (removes only relabelled copies of a solution; the checker does not test it) |
+
+### 6.5 Objective definitions
+
+| # | Constraint |
+|---|---|
 | C18 | peak working capital (§5) |
 | C19 | longest route of each period (§5) |
-| C20 | `S_l,p,t ≤ U_l,p`  ∀l∈C, p∈P, t∈T (client storage capacity, end of period) |
 
-**Valid inequality (strengthening, not a rule of the problem).**
+### 6.6 Formulation strengthening (not rules of the problem)
 
-| # | Inequality |
+| # | Constraint |
 |---|---|
+| C17 | symmetry breaking, not a rule of the problem: identical vehicles (class, Q, v), each period: `Σ_j x_0jtk ≥ Σ_j x_0jtk'` for k < k' (removes only relabelled copies of a solution; the checker does not test it) |
 | VI1 | `e^k_t ≥ Σ_{(i,j)∈A} (s_i + d_ij/v_k) x_ijtk`  ∀t∈T, k∈K |
 
-Proof of validity: on a used arc, C13 (and C14 for the return) holds with equality, `a^k_j,t = a^k_i,t + s_i + d_ij/v_k` (no waiting: windows are soft); with `a^k_0,t = 0` (C12), summing along the route gives `e^k_t = Σ (s_i + d_ij/v_k) x_ijtk`, and both sides are 0 for an unused vehicle (C15). Every feasible solution satisfies VI1, so it removes none and changes no optimum (checked by `test_valid_inequality_keeps_every_optimum`). Its use is the LP relaxation: with fractional x, the big-M of C13/C14 leave e almost free, and the bound of f3 stayed near 2.4 h for an optimum of 6.5 h; VI1 has no big-M and gives a realistic route duration at once. On the 10- and 15-client instances, f3 went from a 53 % and 85 % gap after 600 s to optimality in 4 s and 8 s.
+Proof of validity of VI1 (valid inequality: it removes no feasible solution): on a used arc, C13 (and C14 for the return) holds with equality, `a^k_j,t = a^k_i,t + s_i + d_ij/v_k` (no waiting: windows are soft); with `a^k_0,t = 0` (C12), summing along the route gives `e^k_t = Σ (s_i + d_ij/v_k) x_ijtk`, and both sides are 0 for an unused vehicle (C15). Every feasible solution satisfies VI1, so it removes none and changes no optimum (checked by `test_valid_inequality_keeps_every_optimum`). Its use is the LP relaxation: with fractional x, the big-M of C13/C14 leave e almost free, and the bound of f3 stayed near 2.4 h for an optimum of 6.5 h; VI1 has no big-M and gives a realistic route duration at once. On the 10- and 15-client instances, f3 went from a 53 % and 85 % gap after 600 s to optimality in 4 s and 8 s.
 
 ## 7. Metaheuristic encoding
 
