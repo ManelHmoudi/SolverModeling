@@ -9,7 +9,7 @@ from pymoo.indicators.hv import HV
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from solvers.nsga3.metrics import normalised_hv                   # noqa: E402
+from solvers.nsga3.metrics import normalised_distance_metrics, normalised_hv   # noqa: E402
 
 
 def _reference_hv(fronts):
@@ -47,3 +47,27 @@ def test_empty_front_scores_zero():
 def test_all_empty_input_does_not_crash():
     assert normalised_hv({"a": np.empty((0, 4)), "b": np.empty((0, 4))}) == {"a": 0.0, "b": 0.0}
     assert normalised_hv({}) == {}
+
+
+def test_identical_fronts_have_zero_igd_and_gd():
+    F = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+    got = normalised_distance_metrics({"a": F, "b": F.copy()})
+    for key in ("a", "b"):
+        assert got[key]["IGD"] == 0.0 and got[key]["GD"] == 0.0
+
+
+def test_dominated_front_has_larger_igd_and_gd():
+    good = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+    bad = good + 0.5
+    got = normalised_distance_metrics({"good": good, "bad": bad})
+    assert got["bad"]["IGD"] > got["good"]["IGD"] == 0.0
+    assert got["bad"]["GD"] > got["good"]["GD"]
+
+
+def test_spacing_is_zero_on_evenly_spaced_front_and_empty_front_is_nan():
+    F = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+    got = normalised_distance_metrics({"a": F, "empty": np.empty((0, 2))})
+    assert abs(got["a"]["Spacing"]) < 1e-12
+    assert all(np.isnan(v) for v in got["empty"].values())
+    assert all(np.isnan(v) for r in normalised_distance_metrics({"e": np.empty((0, 2))}).values() for v in r.values())
+    assert normalised_distance_metrics({}) == {}

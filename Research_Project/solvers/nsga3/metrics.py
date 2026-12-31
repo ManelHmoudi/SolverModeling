@@ -66,6 +66,33 @@ def normalised_hv(fronts: dict) -> dict:
             for key, F in fronts.items()}
 
 
+def normalised_distance_metrics(fronts: dict) -> dict:
+    """GD, IGD and Spacing of each front {key: F} -> {key: {"GD", "IGD", "Spacing"}}.
+
+    Same normalisation as normalised_hv (ideal/nadir of the union of all the
+    fronts, scale 1 where the range is ~0). The reference front for GD/IGD is
+    the set of non-dominated points of that union (duplicates removed), taken in
+    the normalised space. An empty front gets NaN for the three metrics.
+    Lower is better for all three."""
+    nan = {"GD": float("nan"), "IGD": float("nan"), "Spacing": float("nan")}
+    kept = [np.asarray(F, dtype=float) for F in fronts.values() if len(F)]
+    if not kept:
+        return {key: dict(nan) for key in fronts}
+    union = np.vstack(kept)
+    ideal, nadir = union.min(axis=0), union.max(axis=0)
+    scale = np.where(nadir - ideal > 1e-12, nadir - ideal, 1.0)
+    ref = build_empirical_reference_front((union - ideal) / scale)
+    gd, igd = GD(pf=ref), IGD(pf=ref)
+    out = {}
+    for key, F in fronts.items():
+        if not len(F):
+            out[key] = dict(nan)
+            continue
+        Fn = (np.asarray(F, dtype=float) - ideal) / scale
+        out[key] = {"GD": float(gd(Fn)), "IGD": float(igd(Fn)), "Spacing": _spacing(Fn)}
+    return out
+
+
 def _spacing(F_norm: np.ndarray) -> float:
     n = len(F_norm)
     if n < 2:

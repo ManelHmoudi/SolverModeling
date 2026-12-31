@@ -15,8 +15,9 @@ Usage:
         # 30 seeds per instance (20 from 400 clients on), smallest instances first
         # (every instance of the series, 3 to 800 clients)
     python -m scripts.run_campaign analyse
-        # results/campaign/summary.csv: HV per run (normalised on the union of
-        # every front of the instance), Wilcoxon p-values, gap to CPLEX
+        # results/campaign/summary.csv: HV, GD, IGD, Spacing per run (normalised on
+        # the union of every front of the instance; GD/IGD against its non-dominated
+        # set), Wilcoxon p-values, gap to CPLEX
 """
 import argparse
 import csv
@@ -118,7 +119,7 @@ def _cplex_reference():
 
 def analyse():
     from scipy.stats import wilcoxon
-    from solvers.nsga3.metrics import normalised_hv
+    from solvers.nsga3.metrics import normalised_distance_metrics, normalised_hv
     cplex = _cplex_reference()
     rows = []
     for n in CAMPAIGN_SIZES:
@@ -133,21 +134,35 @@ def analyse():
         if not any(len(F) for F in fronts.values()):
             continue
         hv_of = normalised_hv(fronts)
+        dm_of = normalised_distance_metrics(fronts)
         paired = [s for s in seeds_for(n) if all((a, s) in runs for a in ALGOS)]
         p = ""
         if len(paired) >= 5:
             a, b = [hv_of["nsga3", s] for s in paired], [hv_of["qinsga3", s] for s in paired]
             if any(x != y for x, y in zip(a, b)):
                 p = float(f"{wilcoxon(a, b).pvalue:.3g}")
+        dist_p = {}
+        for key in ("GD", "IGD", "Spacing"):
+            pairs = [(dm_of["nsga3", s][key], dm_of["qinsga3", s][key]) for s in paired]
+            pairs = [(x, y) for x, y in pairs if not (np.isnan(x) or np.isnan(y))]
+            dist_p[key] = ""
+            if len(pairs) >= 5 and any(x != y for x, y in pairs):
+                dist_p[key] = float(f"{wilcoxon([x for x, _ in pairs], [y for _, y in pairs]).pvalue:.3g}")
         for algo in ALGOS:
             mine = [(s, runs[algo, s]) for s in seeds_for(n) if (algo, s) in runs]
             if not mine:
                 continue
             vals = np.array([hv_of[algo, s] for s, _ in mine])
             row = {"clients": n, "algo": algo, "runs": len(mine), "hv_mean": round(vals.mean(), 4),
-                   "hv_std": round(vals.std(ddof=1), 4) if len(vals) > 1 else 0.0, "wilcoxon_p": p,
-                   "front_mean": round(np.mean([len(r["F"]) for _, r in mine]), 1),
-                   "time_mean_s": round(np.mean([r["total_s"] for _, r in mine]), 1)}
+                   "hv_std": round(vals.std(ddof=1), 4) if len(vals) > 1 else 0.0, "wilcoxon_p": p}
+            for col, key in (("gd", "GD"), ("igd", "IGD"), ("sp", "Spacing")):
+                v = np.array([dm_of[algo, s][key] for s, _ in mine])
+                v = v[~np.isnan(v)]                # empty fronts have no GD/IGD/Spacing
+                row[f"{col}_mean"] = round(float(v.mean()), 6) if len(v) else ""
+                row[f"{col}_std"] = round(float(v.std(ddof=1)), 6) if len(v) > 1 else 0.0 if len(v) else ""
+                row[f"{col}_wilcoxon_p"] = dist_p[key]
+            row |= {"front_mean": round(np.mean([len(r["F"]) for _, r in mine]), 1),
+                    "time_mean_s": round(np.mean([r["total_s"] for _, r in mine]), 1)}
             feasible = [np.array(r["F"]) for _, r in mine if r["F"]]
             if not feasible:          # no run of this algorithm found a feasible front
                 rows.append(row)

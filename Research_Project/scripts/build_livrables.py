@@ -494,6 +494,73 @@ OBJ_NAME = {"f1": "co&ucirc;t logistique", "f2": "&eacute;missions CO&#8322;", "
             "f4": "fonds de roulement"}
 
 
+def verdict_low(p, a_n, a_q):
+    """Same wording as verdict(), for a metric where lower is better."""
+    if p is None:
+        return '<span class="muted">&mdash;</span>'
+    if p < ALPHA:
+        return ('<span class="badge b-win">QI-NSGA-III meilleur</span>' if a_q < a_n
+                else '<span class="badge b-lose">NSGA-III meilleur</span>')
+    return '<span class="badge b-eq">&Eacute;quivalent</span>'
+
+
+DIST_METRICS = (
+    ("igd", "IGD", "Distance g&eacute;n&eacute;rationnelle invers&eacute;e (IGD)",
+     "Distance moyenne de chaque point du front de r&eacute;f&eacute;rence au point le plus proche du front de l&rsquo;algorithme : "
+     "mesure &agrave; la fois la convergence et la couverture du front."),
+    ("gd", "GD", "Distance g&eacute;n&eacute;rationnelle (GD)",
+     "Distance moyenne de chaque point du front de l&rsquo;algorithme au point le plus proche du front de r&eacute;f&eacute;rence : "
+     "mesure la convergence (proximit&eacute; du front de r&eacute;f&eacute;rence)."),
+    ("sp", "Spacing", "Espacement (Spacing)",
+     "&Eacute;cart-type des distances de chaque point &agrave; son voisin le plus proche sur le front de l&rsquo;algorithme : "
+     "mesure la r&eacute;gularit&eacute; de la r&eacute;partition des points, sans r&eacute;f&eacute;rence."),
+)
+
+
+def build_distance_sections(summ, done):
+    """One section per metric (IGD, GD, Spacing; lower is better) from the campaign summary."""
+    out = []
+    for col, short, title, meaning in DIST_METRICS:
+        rows, counts = [], {"QI": [], "EQ": [], "NSGA": []}
+        for n in done:
+            sn, sq = summ[n, "nsga3"], summ[n, "qinsga3"]
+            if sn[f"{col}_mean"] == "" or sq[f"{col}_mean"] == "":
+                continue
+            vn, vq = float(sn[f"{col}_mean"]), float(sq[f"{col}_mean"])
+            p = float(sn[f"{col}_wilcoxon_p"]) if sn[f"{col}_wilcoxon_p"] else None
+            best = min(vn, vq)
+            counts["QI" if (p is not None and p < ALPHA and vq < vn) else "NSGA" if (
+                p is not None and p < ALPHA) else "EQ"].append(n)
+            rows.append(
+                f'<tr><td><b>{n}</b></td>'
+                f'<td class="sep{" best" if vn == best else ""}">{star(vn == best)}{fr(vn, 4)} <span class="muted">&plusmn; {fr(float(sn[f"{col}_std"]), 4)}</span></td>'
+                f'<td class="{"best" if vq == best else ""}">{star(vq == best)}{fr(vq, 4)} <span class="muted">&plusmn; {fr(float(sq[f"{col}_std"]), 4)}</span></td>'
+                f'<td class="sep">{fr_p(p)}</td><td class="l sep">{verdict_low(p, vn, vq)}</td></tr>')
+
+        def ranges(lst):
+            return "tailles : " + ", ".join(map(str, lst)) if lst else ""
+
+        lab = f"{short} significativement"
+        verdict_html = outcome(
+            f"{dot('qinsga3')}QI-NSGA-III contre {dot('nsga3')}NSGA-III &mdash; {short}", "QI-NSGA-III",
+            (len(counts["QI"]), len(counts["EQ"]), len(counts["NSGA"])), "taille", "tailles",
+            (f"{lab} plus faible", "diff&eacute;rence non significative", f"{lab} plus &eacute;lev&eacute;"),
+            {"win": ranges(counts["QI"]), "eq": ranges(counts["EQ"]), "lose": ranges(counts["NSGA"])})
+        out.append(f"""
+<section class="card"><h2>{title} selon la taille d&rsquo;instance</h2>
+<p class="cap">{meaning} Plus la valeur est faible, meilleur est le front. Le front de r&eacute;f&eacute;rence est l&rsquo;union des solutions non domin&eacute;es des deux algorithmes (toutes graines),
+car le vrai front de Pareto de l&rsquo;IRP est inconnu ; valeurs normalis&eacute;es comme l&rsquo;hypervolume.</p>
+{verdict_html}
+<div class="key-line"><span><b>&#9733;</b> = meilleure valeur moyenne de la ligne (la plus faible)</span></div>
+<div class="twrap"><table>
+<thead><tr><th rowspan="2">Clients</th><th colspan="2" class="sep c">{short} moyen &plusmn; &eacute;cart-type</th>
+<th class="sep" rowspan="2">p<br>(Wilcoxon)</th><th class="l sep" rowspan="2">Conclusion</th></tr>
+<tr class="h2"><th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div></section>
+""")
+    return "".join(out)
+
+
 def build_irp():
     summ = read_summary()
     done = [n for n in MAIN_SIZES if (n, "nsga3") in summ]
@@ -566,18 +633,20 @@ def build_irp():
                          f'<td>{info["frigo"]}</td><td>{info["trucks"] - info["frigo"]}</td><td>{info["q"]}</td>'
                          f'<td>{runs}</td></tr>')
 
+    dist_html = build_distance_sections(summ, done)
     first_seeds = summ[done[0], "nsga3"]["runs"]
     n_big = [n for n in done if summ[n, "nsga3"]["runs"] != first_seeds]
     body = f"""
 <h1>IRP multi-objectifs : NSGA-III vs QI-NSGA-III</h1>
-<p class="lede">Campagne sur des instances de {done[0]} &agrave; {done[-1]} clients : hypervolume, temps de calcul et validation par CPLEX.</p>
+<p class="lede">Campagne sur des instances de {done[0]} &agrave; {done[-1]} clients : hypervolume, IGD, GD, espacement, temps de calcul et validation par CPLEX.</p>
 
 <section class="card"><h2>M&eacute;thode</h2>
 <p class="cap">Les deux algorithmes sont ex&eacute;cut&eacute;s dans les m&ecirc;mes conditions et compar&eacute;s sur les m&ecirc;mes graines.</p><ul>
 <li><b>Budget</b> : population 200 &times; 300 g&eacute;n&eacute;rations = 60&nbsp;000 &eacute;valuations, identique pour les deux algorithmes.</li>
 <li><b>Graines</b> : {first_seeds} par instance ({"20 &agrave; partir de " + str(n_big[0]) + " clients" if n_big else "toutes identiques"}, ex&eacute;cutions de plusieurs heures), les m&ecirc;mes pour les deux algorithmes.</li>
 <li><b>Indicateur</b> : hypervolume (HV) normalis&eacute; sur l&rsquo;union des fronts de l&rsquo;instance, point de r&eacute;f&eacute;rence 1,1 sur chaque objectif (<b>plus haut = meilleur</b>).</li>
-<li><b>Test</b> : Wilcoxon appari&eacute; sur les HV des graines communes, seuil p &lt; 0,05. &laquo;&nbsp;QI-NSGA-III meilleur&nbsp;&raquo; = p &lt; 0,05 et HV moyen sup&eacute;rieur ; sinon &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo;.</li>
+<li><b>Autres indicateurs</b> : IGD, GD et espacement (<b>plus bas = meilleur</b>), m&ecirc;me normalisation ; IGD et GD sont mesur&eacute;s par rapport &agrave; l&rsquo;ensemble non domin&eacute; de l&rsquo;union des fronts des deux algorithmes, faute de front de Pareto connu.</li>
+<li><b>Test</b> : Wilcoxon appari&eacute; sur les HV des graines communes, seuil p &lt; 0,05. &laquo;&nbsp;QI-NSGA-III meilleur&nbsp;&raquo; = p &lt; 0,05 et meilleure valeur moyenne de l&rsquo;indicateur ; sinon &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo;.</li>
 <li><b>Fronts</b> : m&ecirc;mes r&egrave;gles pour chaque graine (ensemble non domin&eacute; r&eacute;alisable de la derni&egrave;re population, r&eacute;paration finale identique).</li>
 </ul>
 <div class="note">Les probabilit&eacute;s des Q-bits restent proches de 0,5 au cours des ex&eacute;cutions : le gain observ&eacute; provient principalement du croisement par blocs.</div>
@@ -607,7 +676,7 @@ Survoler un point donne la valeur et l&rsquo;&eacute;cart-type.</p>
 <tr class="h2"><th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th>
 <th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div></section>
-
+{dist_html}
 <section class="card"><h2>Validation par CPLEX (optimisation mono-objectif de chaque objectif)</h2>
 <p class="cap">&Eacute;cart = (meilleure valeur trouv&eacute;e par l&rsquo;algorithme &minus; valeur CPLEX) / valeur CPLEX ; 0&nbsp;% = l&rsquo;algorithme retrouve l&rsquo;optimum.</p>
 <div class="twrap scroll"><table class="compact dense">
@@ -634,7 +703,7 @@ def build_index():
 <p class="lede">Choisissez la page &agrave; consulter.</p>
 <div class="links">
 <a href="BENCHMARKS_DTLZ_MaF_RESULTATS.html"><b>Benchmarks DTLZ / MaF</b>IGD sur 25 cas de test, comparaison deux &agrave; deux (Mann-Whitney) et rang moyen des trois algorithmes.</a>
-<a href="IRP_RESULTATS.html"><b>Campagne IRP (3 &agrave; 700 clients)</b>Hypervolume NSGA-III vs QI-NSGA-III par taille d&rsquo;instance, validation CPLEX, description des instances.</a>
+<a href="IRP_RESULTATS.html"><b>Campagne IRP (3 &agrave; 700 clients)</b>Hypervolume, IGD, GD et espacement NSGA-III vs QI-NSGA-III par taille d&rsquo;instance, validation CPLEX, description des instances.</a>
 </div>
 """
     return page("Résultats — accueil", body, back=False)
