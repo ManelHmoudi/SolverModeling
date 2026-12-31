@@ -643,11 +643,9 @@ def build_irp():
 <section class="card"><h2>M&eacute;thode</h2>
 <p class="cap">Les deux algorithmes sont ex&eacute;cut&eacute;s dans les m&ecirc;mes conditions et compar&eacute;s sur les m&ecirc;mes graines.</p><ul>
 <li><b>Budget</b> : population 200 &times; 300 g&eacute;n&eacute;rations = 60&nbsp;000 &eacute;valuations, identique pour les deux algorithmes.</li>
-<li><b>Graines</b> : {first_seeds} par instance ({"20 &agrave; partir de " + str(n_big[0]) + " clients" if n_big else "toutes identiques"}, ex&eacute;cutions de plusieurs heures), les m&ecirc;mes pour les deux algorithmes.</li>
-<li><b>Indicateur</b> : hypervolume (HV) normalis&eacute; sur l&rsquo;union des fronts de l&rsquo;instance, point de r&eacute;f&eacute;rence 1,1 sur chaque objectif (<b>plus haut = meilleur</b>).</li>
-<li><b>Autres indicateurs</b> : IGD, GD et espacement (<b>plus bas = meilleur</b>), m&ecirc;me normalisation ; IGD et GD sont mesur&eacute;s par rapport &agrave; l&rsquo;ensemble non domin&eacute; de l&rsquo;union des fronts des deux algorithmes, faute de front de Pareto connu.</li>
-<li><b>Test</b> : Wilcoxon appari&eacute; sur les HV des graines communes, seuil p &lt; 0,05. &laquo;&nbsp;QI-NSGA-III meilleur&nbsp;&raquo; = p &lt; 0,05 et meilleure valeur moyenne de l&rsquo;indicateur ; sinon &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo;.</li>
-<li><b>Fronts</b> : m&ecirc;mes r&egrave;gles pour chaque graine (ensemble non domin&eacute; r&eacute;alisable de la derni&egrave;re population, r&eacute;paration finale identique).</li>
+<li><b>Graines</b> : {first_seeds} par instance ({"20 &agrave; partir de " + str(n_big[0]) + " clients" if n_big else "toutes identiques"}, ex&eacute;cutions de plusieurs heures).</li>
+<li><b>Indicateurs</b> : HV (<b>plus haut = meilleur</b>) ; IGD, GD et espacement (<b>plus bas = meilleur</b>). Front de r&eacute;f&eacute;rence de l&rsquo;IGD et du GD : les meilleures solutions des deux algorithmes r&eacute;unies.</li>
+<li><b>Test</b> : Wilcoxon appari&eacute; sur les graines communes, pour chaque indicateur, seuil p &lt; 0,05. &laquo;&nbsp;QI-NSGA-III meilleur&nbsp;&raquo; = p &lt; 0,05 et meilleure valeur moyenne de l&rsquo;indicateur ; sinon &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo;.</li>
 </ul>
 <div class="note">Les probabilit&eacute;s des Q-bits restent proches de 0,5 au cours des ex&eacute;cutions : le gain observ&eacute; provient principalement du croisement par blocs.</div>
 </section>
