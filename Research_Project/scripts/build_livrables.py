@@ -136,6 +136,22 @@ text-decoration:none;color:var(--text-2);font-size:17px}
 """
 CSS = CSS_BASE.replace("@@LIGHT@@", LIGHT).replace("@@DARK@@", DARK)
 
+CSS_DETAILS = r"""
+details.card{padding:0;margin-bottom:1rem;overflow:hidden}
+details.card[open]{padding-bottom:1.6rem}
+details.card>:not(summary){margin-left:1.8rem;margin-right:1.8rem}
+details.card>summary{display:flex;align-items:center;gap:.8rem;width:100%;cursor:pointer;list-style:none;padding:1.15rem 1.8rem;user-select:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"\25B8";flex:none;color:var(--accent);font-size:1.4em;line-height:1;transition:transform .15s}
+details.card[open]>summary::before{transform:rotate(90deg)}
+details.card>summary:hover{background:var(--hover)}
+details.card>summary:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+details.card>summary h2{margin:0}
+details.card[open]>summary{margin-bottom:1rem}
+@media print{details.card>*:not(summary){display:block}}
+@media (max-width:640px){details.card{padding:0}details.card>summary{padding:1rem}details.card>:not(summary){margin-left:1rem;margin-right:1rem}}
+"""
+
 THEME_HEAD = ("<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');"
               "var t=(q==='dark'||q==='light')?q:localStorage.getItem('theme');"
               "if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>")
@@ -190,7 +206,7 @@ def page(title, body, back=True):
     nav = '<a class="back" href="index.html">&larr; Retour &agrave; l&rsquo;accueil</a>' if back else "<span></span>"
     return (f'<!DOCTYPE html>\n<html lang="fr"><head><meta charset="UTF-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f"<title>{esc(title)}</title>{THEME_HEAD}<style>{CSS}</style></head><body>"
+            f"<title>{esc(title)}</title>{THEME_HEAD}<style>{CSS}{CSS_DETAILS if back else ''}</style></head><body>"
             f'<div class="topbar">{nav}<button id="theme" type="button">Mode sombre</button></div>'
             f"{body}{THEME_BODY}</body></html>\n")
 
@@ -362,7 +378,7 @@ def build_benchmarks(cases):
 <p class="lede">Comparaison de NSGA-III, QI-NSGA-III et MOEA/D sur {n_cases} probl&egrave;mes de test classiques &agrave; 3 et 4 objectifs,
 avec le m&ecirc;me protocole pour les trois algorithmes.</p>
 
-<section class="card"><h2>Protocole</h2>
+<details class="card"><summary><h2>Protocole</h2></summary>
 <p class="cap">Ce qui a &eacute;t&eacute; ex&eacute;cut&eacute; et comment on compare les algorithmes.</p><ul>
 <li><b>{n_cases} cas</b> : DTLZ1&ndash;4 et MaF1&ndash;7 &agrave; M = 3 et M = 4, DTLZ5&ndash;7 &agrave; M = 3 uniquement (M = nombre d&rsquo;objectifs).</li>
 <li><b>Budget</b> d&rsquo;environ 30&nbsp;000 &eacute;valuations par ex&eacute;cution, 30 graines identiques pour les trois algorithmes.</li>
@@ -370,21 +386,21 @@ avec le m&ecirc;me protocole pour les trois algorithmes.</p>
 (<b>plus bas = meilleur</b>).</li>
 <li><b>Comparaison deux &agrave; deux</b> : test de Mann-Whitney bilat&eacute;ral au seuil de 5&nbsp;%. Si la diff&eacute;rence est significative,
 le meilleur est celui dont l&rsquo;IGD m&eacute;diane est la plus faible ; sinon les deux sont &laquo;&nbsp;&eacute;quivalents&nbsp;&raquo;.</li>
-</ul></section>
+</ul></details>
 
-<section class="card"><h2>Qui est meilleur ? Comparaison deux &agrave; deux</h2>
+<details class="card"><summary><h2>Qui est meilleur ? Comparaison deux &agrave; deux</h2></summary>
 <p class="cap">Pour chacun des {n_cases} probl&egrave;mes, on compare les 30 ex&eacute;cutions de deux algorithmes.
 &laquo;&nbsp;Meilleur&nbsp;&raquo; = IGD significativement plus faible (test de Mann-Whitney, seuil de 5&nbsp;%) ;
 &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo; = on ne peut pas d&eacute;partager les deux.</p>
-{score}</section>
+{score}</details>
 
-<section class="card"><h2>Classement moyen</h2>
+<details class="card"><summary><h2>Classement moyen</h2></summary>
 <p class="cap">Pour chaque probl&egrave;me les algorithmes sont class&eacute;s de 1 (meilleur) &agrave; 3 (moins bon) selon l&rsquo;IGD moyenne ; on moyenne ensuite ces rangs.
 Plus la barre est basse, meilleur est l&rsquo;algorithme.</p>
 {legend(ALGOS)}
-<div class="rank">{"".join(rank_blocks)}</div></section>
+<div class="rank">{"".join(rank_blocks)}</div></details>
 
-<section class="card"><h2>R&eacute;sultats d&eacute;taill&eacute;s par probl&egrave;me</h2>
+<details class="card"><summary><h2>R&eacute;sultats d&eacute;taill&eacute;s par probl&egrave;me</h2></summary>
 <p class="cap">IGD de chaque algorithme sur 30 ex&eacute;cutions (m&eacute;diane et moyenne), puis le r&eacute;sultat du test pour chaque duel.</p>
 <div class="key-line"><span><b>&#9733;</b> = meilleure valeur de la ligne (IGD la plus faible parmi les trois algorithmes)</span>
 <span><b>Duel</b> : algorithme significativement meilleur (Mann-Whitney, 5&nbsp;%), ou &laquo;&nbsp;&Eacute;quivalent&nbsp;&raquo;</span></div>
@@ -396,7 +412,7 @@ Plus la barre est basse, meilleur est l&rsquo;algorithme.</p>
 <th class="l" rowspan="2">Duel<br>NSGA-III vs MOEA/D</th></tr>
 <tr class="h2"><th class="sep">m&eacute;diane</th><th>moyenne</th><th class="sep">m&eacute;diane</th><th>moyenne</th>
 <th class="sep">m&eacute;diane</th><th>moyenne</th></tr></thead>
-<tbody>{"".join(body_rows)}</tbody></table></div></section>
+<tbody>{"".join(body_rows)}</tbody></table></div></details>
 """
     return page("Benchmarks DTLZ / MaF", body), totals, ranks_out
 
@@ -547,7 +563,7 @@ def build_distance_sections(summ, done):
             (f"{lab} plus faible", "diff&eacute;rence non significative", f"{lab} plus &eacute;lev&eacute;"),
             {"win": ranges(counts["QI"]), "eq": ranges(counts["EQ"]), "lose": ranges(counts["NSGA"])})
         out.append(f"""
-<section class="card"><h2>{title} selon la taille d&rsquo;instance</h2>
+<details class="card"><summary><h2>{title} selon la taille d&rsquo;instance</h2></summary>
 <p class="cap">{meaning} Plus la valeur est faible, meilleur est le front. Le front de r&eacute;f&eacute;rence est l&rsquo;union des solutions non domin&eacute;es des deux algorithmes (toutes graines),
 car le vrai front de Pareto de l&rsquo;IRP est inconnu ; valeurs normalis&eacute;es comme l&rsquo;hypervolume.</p>
 {verdict_html}
@@ -556,7 +572,7 @@ car le vrai front de Pareto de l&rsquo;IRP est inconnu ; valeurs normalis&eacute
 <thead><tr><th rowspan="2">Clients</th><th colspan="2" class="sep c">{short} moyen &plusmn; &eacute;cart-type</th>
 <th class="sep" rowspan="2">p<br>(Wilcoxon)</th><th class="l sep" rowspan="2">Conclusion</th></tr>
 <tr class="h2"><th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div></section>
+<tbody>{"".join(rows)}</tbody></table></div></details>
 """)
     return "".join(out)
 
@@ -640,7 +656,7 @@ def build_irp():
 <h1>IRP multi-objectifs : NSGA-III vs QI-NSGA-III</h1>
 <p class="lede">Campagne sur des instances de {done[0]} &agrave; {done[-1]} clients : hypervolume, IGD, GD, espacement, temps de calcul et validation par CPLEX.</p>
 
-<section class="card"><h2>M&eacute;thode</h2>
+<details class="card"><summary><h2>M&eacute;thode</h2></summary>
 <p class="cap">Les deux algorithmes sont ex&eacute;cut&eacute;s dans les m&ecirc;mes conditions et compar&eacute;s sur les m&ecirc;mes graines.</p><ul>
 <li><b>Budget</b> : population 200 &times; 300 g&eacute;n&eacute;rations = 60&nbsp;000 &eacute;valuations, identique pour les deux algorithmes.</li>
 <li><b>Graines</b> : {first_seeds} par instance ({"20 &agrave; partir de " + str(n_big[0]) + " clients" if n_big else "toutes identiques"}, ex&eacute;cutions de plusieurs heures).</li>
@@ -648,21 +664,21 @@ def build_irp():
 <li><b>Test</b> : Wilcoxon appari&eacute; sur les graines communes, pour chaque indicateur, seuil p &lt; 0,05. &laquo;&nbsp;QI-NSGA-III meilleur&nbsp;&raquo; = p &lt; 0,05 et meilleure valeur moyenne de l&rsquo;indicateur ; sinon &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo;.</li>
 </ul>
 <div class="note">Les probabilit&eacute;s des Q-bits restent proches de 0,5 au cours des ex&eacute;cutions : le gain observ&eacute; provient principalement du croisement par blocs.</div>
-</section>
+</details>
 
-<section class="card"><h2>Bilan global</h2>
+<details class="card"><summary><h2>Bilan global</h2></summary>
 <p class="cap">Pour chaque taille d&rsquo;instance, on compare l&rsquo;hypervolume des deux algorithmes (test de Wilcoxon, seuil de 5&nbsp;%).
 &laquo;&nbsp;Meilleur&nbsp;&raquo; = hypervolume significativement plus &eacute;lev&eacute; ; &laquo;&nbsp;&eacute;quivalent&nbsp;&raquo; = on ne peut pas d&eacute;partager les deux.</p>
-{verdict_html}</section>
+{verdict_html}</details>
 
-<section class="card"><h2>Hypervolume selon le nombre de clients</h2>
+<details class="card"><summary><h2>Hypervolume selon le nombre de clients</h2></summary>
 <p class="cap">Hypervolume moyen de chaque algorithme pour chaque taille d&rsquo;instance : plus la courbe est haute, meilleur est l&rsquo;algorithme.
 Survoler un point donne la valeur et l&rsquo;&eacute;cart-type.</p>
 {legend(("nsga3", "qinsga3"))}
 {line_chart(done, series)}
-<p class="small">Moyenne sur les ex&eacute;cutions (30 jusqu&rsquo;&agrave; 300 clients, 20 ensuite).</p></section>
+<p class="small">Moyenne sur les ex&eacute;cutions (30 jusqu&rsquo;&agrave; 300 clients, 20 ensuite).</p></details>
 
-<section class="card"><h2>R&eacute;sultats par taille d&rsquo;instance</h2>
+<details class="card"><summary><h2>R&eacute;sultats par taille d&rsquo;instance</h2></summary>
 <p class="cap">Hypervolume moyen &plusmn; &eacute;cart-type sur les ex&eacute;cutions, valeur p du test, nombre de graines o&ugrave; QI-NSGA-III fait mieux que NSGA-III, temps de calcul et conclusion.</p>
 <div class="key-line"><span><b>&#9733;</b> = meilleur hypervolume moyen de la ligne (le plus &eacute;lev&eacute;)</span>
 <span><b>Graines favorables &agrave; QI-NSGA-III</b> : graines o&ugrave; son HV est strictement sup&eacute;rieur &agrave; celui de NSGA-III, sur le total de graines communes</span></div>
@@ -673,9 +689,9 @@ Survoler un point donne la valeur et l&rsquo;&eacute;cart-type.</p>
 <th colspan="2" class="sep c">Temps moyen par ex&eacute;cution</th><th class="l sep" rowspan="2">Conclusion</th></tr>
 <tr class="h2"><th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th>
 <th class="sep">{dot('nsga3')}NSGA-III</th><th>{dot('qinsga3')}QI-NSGA-III</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div></section>
+<tbody>{"".join(rows)}</tbody></table></div></details>
 {dist_html}
-<section class="card"><h2>Validation par CPLEX (optimisation mono-objectif de chaque objectif)</h2>
+<details class="card"><summary><h2>Validation par CPLEX (optimisation mono-objectif de chaque objectif)</h2></summary>
 <p class="cap">&Eacute;cart = (meilleure valeur trouv&eacute;e par l&rsquo;algorithme &minus; valeur CPLEX) / valeur CPLEX ; 0&nbsp;% = l&rsquo;algorithme retrouve l&rsquo;optimum.</p>
 <div class="twrap scroll"><table class="compact dense">
 <thead><tr><th class="l" rowspan="2">Objectif</th><th rowspan="2">Variables</th>
@@ -683,14 +699,14 @@ Survoler un point donne la valeur et l&rsquo;&eacute;cart-type.</p>
 <tr class="h2"><th class="sep">Valeur</th><th class="l">Statut</th><th>Temps</th>
 <th class="sep">Meilleure valeur</th><th>&Eacute;cart &agrave; CPLEX</th><th class="sep">Meilleure valeur</th><th>&Eacute;cart &agrave; CPLEX</th></tr></thead>
 <tbody>{"".join(cpx_rows)}</tbody></table></div>
-<p class="small">La meilleure valeur est prise sur toutes les graines. Au-del&agrave; de 25 clients (et pour f1 &agrave; 25 clients) CPLEX ne donne pas de valeur : pas de r&eacute;f&eacute;rence exacte.</p></section>
+<p class="small">La meilleure valeur est prise sur toutes les graines. Au-del&agrave; de 25 clients (et pour f1 &agrave; 25 clients) CPLEX ne donne pas de valeur : pas de r&eacute;f&eacute;rence exacte.</p></details>
 
-<section class="card"><h2>Instances de la campagne</h2>
+<details class="card"><summary><h2>Instances de la campagne</h2></summary>
 <p class="cap">Taille et ressources de chaque instance (camions frigorifiques = transport de produits sous temp&eacute;rature dirig&eacute;e).</p>
 <div class="twrap"><table>
 <thead><tr><th>Clients</th><th>P&eacute;riodes</th><th>Camions</th><th>dont frigorifiques</th><th>non frigorifiques</th>
 <th>Capacit&eacute; Q</th><th>Ex&eacute;cutions (NSGA-III + QI-NSGA-III)</th></tr></thead>
-<tbody>{"".join(inst_rows)}</tbody></table></div></section>
+<tbody>{"".join(inst_rows)}</tbody></table></div></details>
 """
     return page("IRP — NSGA-III vs QI-NSGA-III", body), verdicts, pending
 
