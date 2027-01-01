@@ -1,12 +1,12 @@
-"""Builds the results pages for the supervisor in Livrables_Prof/ (self-contained HTML).
+"""Builds the results pages in Interface_Resultats/ (self-contained HTML).
 
-    python -B scripts/build_livrables.py
+    python -B scripts/build_interface.py
 
 Reads only existing result files (nothing is recomputed except statistics):
   * benchmarks/{dtlz,maf}/<algo>/igd_<problem>_M<m>.csv   IGD per run (30 seeds)
   * results/campaign/summary.csv and results/campaign/<n>/<algo>_seed<s>.json
   * benchmarks/cplex/validation.csv, data/instance_<n>_clients.json
-Writes Livrables_Prof/{index,BENCHMARKS_DTLZ_MaF_RESULTATS,IRP_RESULTATS}.html
+Writes Interface_Resultats/{index,BENCHMARKS_DTLZ_MaF_RESULTATS,IRP_RESULTATS}.html
 (inline CSS and SVG, no external resource).
 """
 import csv
@@ -25,7 +25,7 @@ sys.path.insert(0, BASE_DIR)
 from scripts.generate_synthetic_instances import SIZES      # noqa: E402
 from solvers.nsga3.metrics import normalised_hv             # noqa: E402
 
-OUT_DIR = os.path.join(BASE_DIR, "Livrables_Prof")
+OUT_DIR = os.path.join(BASE_DIR, "Interface_Resultats")
 CAMPAIGN = os.path.join(BASE_DIR, "results", "campaign")
 ALGOS = ("nsga3", "qinsga3", "moead")
 LABEL = {"nsga3": "NSGA-III", "qinsga3": "QI-NSGA-III", "moead": "MOEA/D"}
